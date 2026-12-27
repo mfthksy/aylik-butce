@@ -257,6 +257,10 @@
   </div>
 
   <div id="view-settings-periods" style="display:none;">
+    <div class="acc-add-box" style="margin-bottom:12px;">
+      <label class="fld" for="settings-period-select">Aktif Dönemi Seç</label>
+      <select id="settings-period-select" style="margin-bottom:0;" onchange="switchPeriod(this.value)"></select>
+    </div>
     <div class="acc-add-box">
       <div class="modal-title" style="margin-bottom:6px;">Yeni Dönem Aç ve Bakiyeleri Devret</div>
       <div class="cfg-note">Mevcut dönemi paket olarak kapatır (kayıtları saklar), tüm hesapların o anki kapanış bakiyesini yeni dönemin başlangıç bakiyesi yapar ve yeni dönemi sıfır işlemle açar.</div>
@@ -830,6 +834,11 @@
     }
 
     function renderPeriods() {
+      const perSel = document.getElementById('settings-period-select');
+      if (perSel) {
+        perSel.innerHTML = state.periods.slice().reverse().map(per => `<option value="${per.id}">${escapeHtml(per.name)}${per.closed ? ' (Kapalı)' : ''}</option>`).join('');
+        perSel.value = state.activePeriodId;
+      }
       document.getElementById('per-count').textContent = `${state.periods.length} dönem`;
       document.getElementById('periods-list').innerHTML = state.periods.slice().reverse().map((per, revIdx) => {
         const realIdx = state.periods.length - 1 - revIdx;
