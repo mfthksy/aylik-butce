@@ -390,7 +390,8 @@
         <button class="tab inc" id="tab-INC" onclick="setMode('INC')">GELİR</button>
         <button class="tab trf" id="tab-TRF" onclick="setMode('TRF')">TRANSFER</button>
       </div>
-      <label class="fld">Tarih</label><input id="tx-date" type="date" />
+      <label class="fld">Tarih (GG.AA.YYYY)</label>
+      <input id="tx-date" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
       <label class="fld">Tutar (₺)</label><input id="tx-amount" type="number" step="0.01" placeholder="Örn: 1250" />
       <div id="wrap-from"><label class="fld" id="lbl-from">Hesap</label><select id="tx-from"></select></div>
       <div id="wrap-to" style="display:none;"><label class="fld">Aktarılan Hesap</label><select id="tx-to"></select></div>
@@ -405,7 +406,8 @@
   <div class="modal-backdrop" id="init-modal" onclick="if(event.target===this)closeInitModal()">
     <div class="modal">
       <div class="modal-title" id="init-modal-title">Başlangıç Bakiyesi</div>
-      <label class="fld">Tarih</label><input id="init-date-input" type="date" />
+      <label class="fld">Tarih (GG.AA.YYYY)</label>
+      <input id="init-date-input" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
       <label class="fld">Başlangıç Bakiyesi / Tutar (₺)</label><input id="init-balance-input" type="number" step="0.01" />
       <label class="fld">Kategori</label><select id="init-cat-input"></select>
       <label class="fld">Açıklama</label><input id="init-note-input" type="text" />
@@ -591,20 +593,42 @@
 
     const uid = (p='tx') => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
     const todayISO = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+    function isValidCalendarYMD(y, m, d) {
+      const year = Number(y), month = Number(m), day = Number(d);
+      if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+      if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+      const dt = new Date(Date.UTC(year, month - 1, day));
+      return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+    }
     const normalizeISO = s => {
       if (!s) return '';
       const str = String(s).trim();
-      const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-      const tr = str.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-      if (tr) return `${tr[3]}-${tr[2].padStart(2,'0')}-${tr[1].padStart(2,'0')}`;
+      const iso = str.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+      if (iso && isValidCalendarYMD(iso[1], iso[2], iso[3])) {
+        return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+      }
+      const tr = str.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+      if (tr && isValidCalendarYMD(tr[3], tr[2], tr[1])) {
+        return `${tr[3]}-${tr[2].padStart(2,'0')}-${tr[1].padStart(2,'0')}`;
+      }
       return '';
     };
+    function autoFormatDateInput(el) {
+      const digits = String(el.value || '').replace(/\D/g, '').slice(0, 8);
+      let out = digits;
+      if (digits.length > 4) out = `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4)}`;
+      else if (digits.length > 2) out = `${digits.slice(0, 2)}.${digits.slice(2)}`;
+      if (el.value !== out) el.value = out;
+    }
     const isFutureISO = s => { const iso = normalizeISO(s); return iso !== '' && iso > todayISO(); };
-    const formatDateTR = s => (/^\d{4}-\d{2}-\d{2}$/.test(s||'')) ? s.split('-').reverse().join('.') : (s||'');
+    const formatDateTR = s => {
+      const iso = normalizeISO(s);
+      if (iso) return iso.split('-').reverse().join('.');
+      return (/^\d{4}-\d{2}-\d{2}$/.test(s||'')) ? s.split('-').reverse().join('.') : (s||'');
+    };
     const fmt = n => Number(n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₺';
     const fmtSigned = n => { const num = Number(n||0); return (num > 0 ? '+' : '') + fmt(num); };
-    const escapeHtml = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const escapeHtml = s => String(s??'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
 
     function loadState() {
       try {
@@ -633,7 +657,16 @@
     function calcAccountBalance(accId) { return calcPeriodAccountBalance(getActivePeriod(), accId); }
 
     function hideAllViews() { ['view-accounts','view-tx','view-report','view-account-detail','view-settings','view-settings-periods','view-settings-categories','view-settings-accounts','view-settings-data'].forEach(id => document.getElementById(id).style.display = 'none'); }
-    function sortTxsDesc(arr) { return arr.slice().sort((a,b) => (b.isoDate||'').localeCompare(a.isoDate||'') || ((b.seq||0)-(a.seq||0))); }
+    function getTxSortDate(t) { return t.isoDate || normalizeISO(t.date) || ''; }
+    function sortTxsDesc(arr) {
+      return arr.slice().sort((a,b) => {
+        const da = getTxSortDate(a), db = getTxSortDate(b);
+        if (da !== db) return db.localeCompare(da);
+        const seqDiff = Number(b.seq||0) - Number(a.seq||0);
+        if (seqDiff !== 0) return seqDiff;
+        return String(b.id||'').localeCompare(String(a.id||''));
+      });
+    }
     function hasActiveFilters() { return Boolean(filters.dateFrom || filters.dateTo || filters.category!=='ALL' || filters.accountId!=='ALL' || filters.flow!=='ALL'); }
 
     function populateFilterSelects() {
@@ -651,7 +684,7 @@
     function getFilteredTxs() {
       const p = getActivePeriod();
       return sortTxsDesc(p.txs).filter(t => {
-        const d = t.isoDate || normalizeISO(t.date) || '';
+        const d = getTxSortDate(t);
         if (filters.dateFrom && d && d < filters.dateFrom) return false;
         if (filters.dateTo && d && d > filters.dateTo) return false;
         if (filters.category !== 'ALL' && t.category !== filters.category) return false;
@@ -674,7 +707,7 @@
       if (t.type==='INC') { color='var(--green)'; prefix='+'; sub=getAccName(t.fromId); }
       else if (t.type==='EXP') { color='var(--red)'; prefix='-'; sub=getAccName(t.fromId); }
       else if (focusAcc) { color = t.fromId===focusAcc ? 'var(--red)' : 'var(--green)'; prefix = t.fromId===focusAcc ? '-' : '+'; }
-      const rawDate = t.isoDate || t.date;
+      const rawDate = getTxSortDate(t) || t.date;
       const future = isFutureISO(rawDate);
       const openingBadge = t.isOpeningBalance ? '<span class="future-tag" style="background:rgba(37,161,142,0.22);color:#8ef2e2;">BAŞLANGIÇ</span>' : '';
       const rowCls = future ? 'row future-tx' : 'row';
@@ -697,7 +730,7 @@
         if (reportMode === 'INC' && t.type !== 'INC') return false;
         if (reportMode === 'EXP' && t.type !== 'EXP') return false;
         if (reportMode === 'BOTH' && t.type !== 'INC' && t.type !== 'EXP') return false;
-        const d = t.isoDate || normalizeISO(t.date) || '';
+        const d = getTxSortDate(t);
         if (from && d && d < from) return false;
         if (to && d && d > to) return false;
         return true;
@@ -1043,16 +1076,16 @@
     function openAccountDetail(id){ activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); pushNavTrap(); }
     function renderAccountDetail(id){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • ${p.name}`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=p.txs.filter(t=>t.type==='TRF'?(t.fromId===id||t.toId===id):t.fromId===id); const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0); const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0); document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Bu hesapta hareket yok.</div></div>'; }
 
-    function openInitBalanceModal(id){ const p=getActivePeriod(); editingInitAccId=id; const a=p.accounts.find(x=>x.id===id); const existingOpen=p.txs.find(t=>t.isOpeningBalance&&t.fromId===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=existingOpen?.isoDate||todayISO(); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); if(existingOpen?.category&&p.categories.includes(existingOpen.category)) document.getElementById('init-cat-input').value=existingOpen.category; document.getElementById('init-note-input').value=existingOpen?.note||'Başlangıç bakiyesi'; document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function openInitBalanceModal(id){ const p=getActivePeriod(); editingInitAccId=id; const a=p.accounts.find(x=>x.id===id); const existingOpen=p.txs.find(t=>t.isOpeningBalance&&t.fromId===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=formatDateTR(existingOpen?.isoDate||existingOpen?.date||todayISO()); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); if(existingOpen?.category&&p.categories.includes(existingOpen.category)) document.getElementById('init-cat-input').value=existingOpen.category; document.getElementById('init-note-input').value=existingOpen?.note||'Başlangıç bakiyesi'; document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeInitModal(){ document.getElementById('init-modal').classList.remove('open'); editingInitAccId=null; }
-    function saveInitBalance(){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===editingInitAccId); const val=parseFloat(document.getElementById('init-balance-input').value)||0; const isoDate=document.getElementById('init-date-input').value||todayISO(); a.initialBalance=val; p.txs=p.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0) p.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:0,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value||'Başlangıç bakiyesi',isoDate,date:formatDateTR(isoDate),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
+    function saveInitBalance(){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===editingInitAccId); const val=parseFloat(document.getElementById('init-balance-input').value)||0; const rawDate=document.getElementById('init-date-input').value.trim(); const isoDate=normalizeISO(rawDate); if(!isoDate){ alert('Geçerli bir tarih girin (GG.AA.YYYY).'); return; } a.initialBalance=val; p.txs=p.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0) p.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:0,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value||'Başlangıç bakiyesi',isoDate,date:formatDateTR(isoDate),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
 
     function populateSelects(){ const p=getActivePeriod(); const o=p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join(''); document.getElementById('tx-from').innerHTML=o; document.getElementById('tx-to').innerHTML=o; document.getElementById('tx-cat').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); }
-    function openTx(m,defFrom=null){ editingTxId=null; populateSelects(); setMode(m); document.getElementById('modal-title').textContent='Yeni İşlem'; document.getElementById('btn-modal-del').style.display='none'; document.getElementById('tx-date').value=todayISO(); document.getElementById('tx-amount').value=''; document.getElementById('tx-note').value=''; if(defFrom) document.getElementById('tx-from').value=defFrom; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
-    function editTx(id){ const p=getActivePeriod(); const t=p.txs.find(x=>x.id===id); if(!t)return; editingTxId=id; populateSelects(); setMode(t.type); document.getElementById('modal-title').textContent='İşlemi Düzenle'; document.getElementById('btn-modal-del').style.display='block'; document.getElementById('tx-date').value=t.isoDate||todayISO(); document.getElementById('tx-amount').value=t.amount; document.getElementById('tx-from').value=t.fromId; if(t.toId) document.getElementById('tx-to').value=t.toId; if(t.category&&t.type!=='TRF') document.getElementById('tx-cat').value=t.category; document.getElementById('tx-note').value=t.note||''; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function openTx(m,defFrom=null){ editingTxId=null; populateSelects(); setMode(m); document.getElementById('modal-title').textContent='Yeni İşlem'; document.getElementById('btn-modal-del').style.display='none'; document.getElementById('tx-date').value=formatDateTR(todayISO()); document.getElementById('tx-amount').value=''; document.getElementById('tx-note').value=''; if(defFrom) document.getElementById('tx-from').value=defFrom; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function editTx(id){ const p=getActivePeriod(); const t=p.txs.find(x=>x.id===id); if(!t)return; editingTxId=id; populateSelects(); setMode(t.type); document.getElementById('modal-title').textContent='İşlemi Düzenle'; document.getElementById('btn-modal-del').style.display='block'; document.getElementById('tx-date').value=formatDateTR(t.isoDate||t.date||todayISO()); document.getElementById('tx-amount').value=t.amount; document.getElementById('tx-from').value=t.fromId; if(t.toId) document.getElementById('tx-to').value=t.toId; if(t.category&&t.type!=='TRF') document.getElementById('tx-cat').value=t.category; document.getElementById('tx-note').value=t.note||''; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeModal(){ document.getElementById('modal').classList.remove('open'); editingTxId=null; }
     function setMode(m){ mode=m; ['EXP','INC','TRF'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===m)); document.getElementById('wrap-to').style.display=m==='TRF'?'block':'none'; document.getElementById('wrap-cat').style.display=m==='TRF'?'none':'block'; }
-    function saveTx(){ const p=getActivePeriod(); const amount=parseFloat(document.getElementById('tx-amount').value); if(!amount||amount<=0)return; const isoDate=document.getElementById('tx-date').value||todayISO(); const maxSeq=p.txs.reduce((m,x)=>Math.max(m,Number(x.seq||0)),0); const rec={type:mode,amount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':document.getElementById('tx-cat').value,note:document.getElementById('tx-note').value.trim(),isoDate,date:formatDateTR(isoDate)}; if(editingTxId){ const i=p.txs.findIndex(x=>x.id===editingTxId); if(i!==-1){ const prev=p.txs[i]; p.txs[i]={...prev,...rec}; if(prev.isOpeningBalance){ const acc=p.accounts.find(a=>a.id===prev.fromId); if(acc) acc.initialBalance=rec.type==='EXP'?-rec.amount:rec.amount; } } } else p.txs.push({id:uid('tx'),seq:maxSeq+1,...rec}); persist(); closeModal(); render(); }
+    function saveTx(){ const p=getActivePeriod(); const amount=parseFloat(document.getElementById('tx-amount').value); if(!amount||amount<=0)return; const rawDate=document.getElementById('tx-date').value.trim(); const isoDate=normalizeISO(rawDate); if(!isoDate){ alert('Geçerli bir tarih girin (GG.AA.YYYY).'); return; } const maxSeq=p.txs.reduce((m,x)=>Math.max(m,Number(x.seq||0)),0); const rec={type:mode,amount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':document.getElementById('tx-cat').value,note:document.getElementById('tx-note').value.trim(),isoDate,date:formatDateTR(isoDate)}; if(editingTxId){ const i=p.txs.findIndex(x=>x.id===editingTxId); if(i!==-1){ const prev=p.txs[i]; p.txs[i]={...prev,...rec}; if(prev.isOpeningBalance){ const acc=p.accounts.find(a=>a.id===prev.fromId); if(acc) acc.initialBalance=rec.type==='EXP'?-rec.amount:rec.amount; } } } else p.txs.push({id:uid('tx'),seq:maxSeq+1,...rec}); persist(); closeModal(); render(); }
     function deleteTx(id){ const p=getActivePeriod(); const target=p.txs.find(x=>x.id===id); if(!target||!confirm('Silinsin mi?'))return; p.txs=p.txs.filter(x=>x.id!==id); if(target.isOpeningBalance){ const acc=p.accounts.find(a=>a.id===target.fromId); if(acc) acc.initialBalance=0; } persist(); render(); }
     function deleteCurrentEditing(){ const id=editingTxId; closeModal(); deleteTx(id); }
 
