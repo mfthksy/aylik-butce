@@ -968,7 +968,7 @@
       document.getElementById('periods-list').innerHTML = state.periods.map((per, idx) => {
         const isActive = per.id === state.activePeriodId;
         const totalBal = per.accounts.reduce((s, a) => s + calcPeriodAccountBalance(per, a.id), 0);
-        return `<div class="row"><div class="row-main"><div>${idx + 1}. ${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${isActive ? 'Açık' : 'Kapalı'} • ${per.txs.length} işlem • Son Durum: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="movePeriod(${idx},-1)">↑</button><button class="mini-btn" onclick="movePeriod(${idx},1)">↓</button><button class="mini-btn" onclick="switchPeriod('${per.id}');switchView('accounts');">Aç</button><button class="mini-btn" onclick="openEditPeriodModal('${per.id}')">Adını Düzenle</button><button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
+        return `<div class="row"><div class="row-main"><div>${idx + 1}. ${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${isActive ? 'Açık' : 'Kapalı'} • ${per.txs.length} işlem • Son Durum: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="movePeriod(${idx},-1)">↑</button><button class="mini-btn" onclick="movePeriod(${idx},1)">↓</button><button class="mini-btn" onclick="openEditPeriodModal('${per.id}')">Adını Düzenle</button><button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
       }).join('');
     }
 
