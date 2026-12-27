@@ -3,624 +3,1197 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vakıf Hesabım · Dönem ve Hesap Yönetimi</title>
+  <meta name="theme-color" content="#08232d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Aylık Bütçemiz" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <title>AYLIK BÜTÇEMİZ</title>
   <style>
     :root {
-      --bg-page: #0f171a;
-      --bg-panel: #162126;
-      --bg-panel-2: #1d2b32;
-      --bg-input: #23333b;
-      --ink: #e8eef0;
-      --muted: #98aab2;
-      --border: #2c3f48;
-      --accent: #2f8f73;
-      --accent-ink: #ffffff;
-      --danger: #d9534f;
-      --ok: #4ea87b;
-      --off: #d48c46;
-      --ref-bg: #26372e;
+      --bg: #08232d; --panel: #111618; --panel-2: #182023; --text: #e6ecee;
+      --muted: #8e9ea4; --accent: #25a18e; --green: #38b778; --red: #d94b4b;
+      --amber: #e0a938; --border: rgba(255,255,255,0.08);
     }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg-page);
-      color: var(--ink);
-      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-      font-size: 13px;
-    }
-    .app-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 16px;
-      background: var(--bg-panel);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 92px; }
+    header { padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 10; }
+    .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .hdr-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .icon-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; }
+    .back-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 6px 10px; font-size: 14px; cursor: pointer; }
+    .title { font-weight: 700; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cloud-status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 10px; font-size: 13px; }
+    .future-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 700; background: rgba(224, 169, 56, 0.24); color: #f6cb68; vertical-align: middle; }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; }
+    .sync-dot.online { background: var(--green); }
+    .sync-dot.syncing { background: var(--amber); }
+    .sync-dot.offline { background: var(--red); }
+    .auth-overlay { position: fixed; inset: 0; background: rgba(8, 35, 45, 0.96); z-index: 200; display: none; align-items: center; justify-content: center; padding: 18px; }
+    .auth-overlay.open { display: flex; }
+    .auth-card { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 20px; }
+    .auth-row-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cfg-note { font-size: 11px; color: var(--muted); line-height: 1.45; margin-bottom: 10px; }
+    .period-card { margin: 14px; background: var(--panel); border-radius: 14px; padding: 14px; border: 1px solid var(--border); text-align: center; }
+    .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .bar-box { background: var(--panel-2); border-radius: 10px; padding: 10px; }
+    .bar-box.inc .val { color: var(--green); font-size: 19px; font-weight: 700; }
+    .bar-box.exp .val { color: var(--red); font-size: 19px; font-weight: 700; }
+    .net-box { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; }
+    .net-box .val.pos { color: var(--green); }
+    .net-box .val.neg { color: var(--red); }
+    .net-box .val.neu { color: var(--muted); }
+    .section { background: var(--panel); margin: 0 14px 12px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
+    .group-hdr { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,0.03); text-transform: uppercase; gap: 8px; }
+    .filter-top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 14px 14px 10px; }
+    .filter-btn { background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .filter-btn.active { border-color: var(--accent); background: rgba(37,161,142,0.18); color: #8ef2e2; }
+    .filter-clear-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); border-radius: 12px; padding: 10px 12px; font-size: 12px; cursor: pointer; }
+    .filter-panel { background: var(--panel); margin: 0 14px 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); display: none; }
+    .filter-panel.open { display: block; }
+    .filter-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .filter-summary-bar { margin: 0 14px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: none; }
+    .filter-summary-bar.open { display: block; }
+    .rpt-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+    .rpt-tab { padding: 9px 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .rpt-tab.active.exp { background: rgba(217,75,75,0.22); border-color: var(--red); color: #ff9c9c; }
+    .rpt-tab.active.inc { background: rgba(56,183,120,0.22); border-color: var(--green); color: #8ef2c8; }
+    .rpt-tab.active.both { background: rgba(37,161,142,0.22); border-color: var(--accent); color: #8ef2e2; }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 13px 14px; border-top: 1px solid var(--border); gap: 10px; }
+    .row.future-tx { background: rgba(224, 169, 56, 0.14); border-left: 3px solid var(--amber); padding-left: 11px; }
+    .row.clickable { cursor: pointer; }
+    .row.clickable:active { background: rgba(255,255,255,0.05); }
+    .row-main { flex: 1; min-width: 0; }
+    .row-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .amt { font-weight: 600; font-size: 15px; white-space: nowrap; }
+    .rpt-bar-wrap { height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .rpt-bar-fill { height: 100%; background: var(--red); border-radius: 999px; }
+    .rpt-bar-fill.inc { background: var(--green); }
+    .rpt-bar-fill.both { background: var(--accent); }
+    .tx-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .mini-btn { padding: 4px 8px; font-size: 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; }
+    .mini-btn.del { color: #ff8080; border-color: rgba(217,75,75,0.35); }
+    .acc-detail-card { margin: 14px; background: var(--panel); border-radius: 14px; padding: 16px; border: 1px solid var(--border); }
+    .acc-detail-bal { font-size: 26px; font-weight: 700; margin: 6px 0 4px; }
+    .init-bar { display: flex; justify-content: space-between; align-items: center; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin: 10px 0 12px; font-size: 12px; gap: 8px; }
+    .opening-row { display: flex; flex-direction: column; gap: 6px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+    .opening-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+    .opening-row-controls { display: flex; align-items: center; gap: 8px; }
+    .opening-row-controls input { flex: 1; margin: 0; padding: 8px 10px; font-size: 14px; text-align: right; }
+    .settings-card-box { background: var(--panel); margin: 14px; border-radius: 14px; border: 1px solid var(--border); overflow: hidden; }
+    .settings-menu-item { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px; cursor: pointer; border-top: 1px solid var(--border); }
+    .settings-menu-item:first-child { border-top: none; }
+    .settings-menu-item:active { background: rgba(255,255,255,0.05); }
+    .settings-menu-title { font-weight: 600; font-size: 15px; }
+    .cat-add-bar { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--panel); margin: 14px; border-radius: 14px; border: 1px solid var(--border); }
+    .cat-add-bar input, .cat-add-bar button { width: 100%; margin-bottom: 0; }
+    .acc-add-box { background: var(--panel); margin: 14px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); }
+    .data-action-btn { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; text-align: left; }
+    .data-action-btn:last-child { margin-bottom: 0; }
+    .data-action-btn.danger { background: rgba(217,75,75,0.16); border-color: rgba(217,75,75,0.45); color: #ff9c9c; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: flex-end; z-index: 50; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; background: var(--panel); border-radius: 20px 20px 0 0; padding: 16px; max-height: 90vh; overflow: auto; }
+    .modal-title { font-weight: 700; margin-bottom: 10px; font-size: 15px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .tab { padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-weight: 600; }
+    .tab.active.exp { background: var(--red); border-color: var(--red); }
+    .tab.active.inc { background: var(--green); border-color: var(--green); color: #06160e; }
+    .tab.active.trf { background: var(--accent); border-color: var(--accent); }
+    label.fld { display: block; font-size: 11px; color: var(--muted); margin: 0 0 4px 2px; }
+    input, select, button.action { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 15px; }
+    input[type="date"] { color-scheme: dark; }
+    button.save { background: var(--accent); border: none; font-weight: 700; cursor: pointer; }
+    button.danger { background: rgba(217,75,75,0.2); border: 1px solid var(--red); color: #ff9c9c; font-weight: 600; cursor: pointer; }
+    .nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: #121719;
+      border-top: 1px solid var(--border);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      gap: 2px;
       z-index: 20;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand h1 { margin: 0; font-size: 16px; font-weight: 600; }
-    .brand .sub { color: var(--muted); font-size: 11px; letter-spacing: 0.4px; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    button, select, input {
-      font: inherit;
-      color: var(--ink);
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 9px;
-      height: 32px;
-    }
-    button { cursor: pointer; background: var(--bg-panel-2); white-space: nowrap; }
-    button:hover { border-color: #496573; }
-    button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-    button.sm { height: 26px; padding: 2px 8px; font-size: 11px; }
-    .file-btn {
-      display: inline-flex; align-items: center; gap: 6px;
-      height: 32px; padding: 0 10px; border-radius: 6px;
-      background: var(--bg-panel-2); border: 1px solid var(--border); cursor: pointer; font-size: 12px;
-    }
-
-    /* Ana 2 sütunlu yerleşim: Hesaplar geniş, Yeni İşlem kompakt */
-    .main-grid {
-      display: grid;
-      grid-template-columns: minmax(360px, 43%) minmax(360px, 1fr);
-      gap: 12px;
-      padding: 12px 16px;
-      align-items: start;
-      max-width: 1600px;
-      margin: 0 auto;
-    }
-    @media (max-width: 980px) {
-      .main-grid { grid-template-columns: 1fr; }
-    }
-
-    .panel {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-    .accounts-col {
-      display: grid;
-      gap: 10px;
-      max-height: calc(100vh - 76px);
-      overflow-y: auto;
-      padding-right: 2px;
-    }
-    .group-card {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow: hidden;
-    }
-    .group-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 7px 10px;
-      background: var(--bg-panel-2);
-      border-bottom: 1px solid var(--border);
-      font-size: 11px;
-      font-weight: 700;
+    .nav button {
+      background: none;
+      border: none;
       color: var(--muted);
-      letter-spacing: 0.4px;
-    }
-    .acc-row {
+      font-size: 10.5px;
+      line-height: 1.15;
+      letter-spacing: 0.2px;
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
       align-items: center;
-      gap: 10px;
-      padding: 9px 10px;
-      border-bottom: 1px solid var(--border);
+      justify-content: center;
+      gap: 4px;
+      min-height: 52px;
+      padding: 6px 2px;
+      border-radius: 10px;
       cursor: pointer;
     }
-    .acc-row:last-child { border-bottom: none; }
-    .acc-row.active { background: rgba(47, 143, 115, 0.14); border-left: 3px solid var(--accent); padding-left: 7px; }
-    .acc-row.closed { opacity: 0.58; }
-    .acc-name { font-weight: 600; font-size: 13px; }
-    .acc-meta {
-      display: flex; align-items: center; gap: 6px;
-      font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 2px;
+    .nav button svg {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
     }
-    .acc-bal { font-weight: 700; font-size: 13px; white-space: nowrap; text-align: right; }
-    .acc-bal.neg { color: #f08a86; }
-    .badge-on { color: var(--ok); font-weight: 600; }
-    .badge-off { color: var(--off); font-weight: 600; }
-
-    .right-col { display: grid; gap: 10px; }
-    .section-head {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 8px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    .nav button.active {
+      color: var(--text);
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.05);
     }
-    .section-title { font-size: 12px; font-weight: 700; letter-spacing: 0.4px; color: var(--muted); text-transform: uppercase; }
-
-    /* Kompakt Yeni İşlem formu */
-    .type-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
-    .type-btn { height: 30px; font-size: 12px; font-weight: 600; }
-    .type-btn.active-gider { background: var(--danger); border-color: var(--danger); color: #fff; }
-    .type-btn.active-gelir { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .type-btn.active-transfer { background: #3b6b8c; border-color: #3b6b8c; color: #fff; }
-
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .form-grid .full { grid-column: 1 / -1; }
-    .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
-    .field input, .field select { width: 100%; }
-    .save-btn { width: 100%; height: 34px; margin-top: 8px; font-size: 13px; }
-
-    /* Dönem & Başlangıç Yönetimi */
-    .period-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
-    .ref-strip {
-      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-      padding: 7px 8px; background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 6px;
-      margin-bottom: 8px;
-    }
-    .ref-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: var(--bg-input); border: 1px solid var(--border); border-radius: 999px;
-      padding: 2px 8px; font-size: 11px;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 6px 5px; text-align: left; vertical-align: middle; }
-    th { background: var(--bg-panel-2); color: var(--muted); font-weight: 600; }
-    td input.mini-num { width: 92px; height: 26px; padding: 2px 6px; font-size: 11px; text-align: right; }
-    .muted { color: var(--muted); }
-    .right { text-align: right; }
-    .summary-big { font-size: 20px; font-weight: 700; margin: 2px 0 6px; }
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
-      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-card {
-      width: min(980px, 100%); max-height: 88vh; overflow-y: auto;
-      background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
-    }
-    .modal-head {
-      display: flex; justify-content: space-between; align-items: center;
-      padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--border);
-    }
-    .modal-head h2 { margin: 0; font-size: 15px; }
+    .toolbar { display: flex; gap: 8px; padding: 0 14px 12px; }
+    .toolbar button { flex: 1; padding: 9px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 12px; cursor: pointer; }
   </style>
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand">
-      <div>
-        <h1>Vakıf Hesabım</h1>
-        <div class="sub" id="headerMeta">BANKA · ARALIK 2026</div>
+  <header>
+    <div class="hdr-left">
+      <button id="btn-back" class="back-btn" style="display:none;" onclick="goBack()">← Geri</button>
+      <div style="min-width:0;">
+        <div class="title" id="hdr-title">AYLIK BÜTÇEMİZ</div>
+        <div class="sub" id="hdr-sub">Muhammed Fatih Aksoy • Dönem Paketli Defter</div>
       </div>
     </div>
-    <div class="toolbar">
-      <button class="primary" onclick="addPeriod()">Yeni Dönem Ekle</button>
-      <select id="periodSelect" onchange="switchPeriod(this.value)"></select>
-      <button onclick="exportJSON()">JSON Kaydet</button>
-      <label class="file-btn">JSON Yükle <input type="file" accept=".json" style="display:none" onchange="importJSON(event)" /></label>
+    <div class="hdr-right">
+      <button class="icon-btn" title="Ayarlar" onclick="openSettings()">⚙️</button>
+      <button class="icon-btn" title="Yeni İşlem" onclick="openTx('EXP', activeAccountId)" style="font-size:24px;">+</button>
     </div>
   </header>
 
-  <main class="main-grid">
-    <!-- SOL: Hesaplar (Genişletilmiş) -->
-    <section class="accounts-col" id="accountsCol"></section>
-
-    <!-- SAĞ: Sadece Yeni İşlem (Aylık dönem/başlangıç işlemleri modalda) -->
-    <section class="right-col">
-      <div class="panel">
-        <div class="section-head">
-          <span class="section-title">Yeni İşlem</span>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <span class="muted" id="activePeriodBadge">ARALIK 2026</span>
-            <button class="sm" onclick="openPeriodModal()">Dönem &amp; Başlangıç</button>
-          </div>
-        </div>
-        <div class="type-bar">
-          <button type="button" class="type-btn active-gider" id="btnGider" onclick="setTxType('GIDER')">GİDER</button>
-          <button type="button" class="type-btn" id="btnGelir" onclick="setTxType('GELİR')">GELİR</button>
-          <button type="button" class="type-btn" id="btnTransfer" onclick="setTxType('TRANSFER')">TRANSFER</button>
-        </div>
-        <div class="form-grid">
-          <div class="field">
-            <label>Tarih (GG.AA.YYYY)</label>
-            <input id="txDate" value="27.12.2026" />
-          </div>
-          <div class="field">
-            <label>Tutar</label>
-            <input id="txAmount" type="number" step="0.01" placeholder="0,00" />
-          </div>
-          <div class="field">
-            <label>Hesap</label>
-            <select id="txAccount"></select>
-          </div>
-          <div class="field">
-            <label>Kategori</label>
-            <select id="txCategory">
-              <option>MUTFAK GİDERLERİ</option>
-              <option>FATURA &amp; AİDAT</option>
-              <option>ULAŞIM &amp; YAKIT</option>
-              <option>SAĞLIK</option>
-              <option>DİĞER</option>
-            </select>
-          </div>
-          <div class="field full">
-            <label>Açıklama</label>
-            <input id="txDesc" placeholder="Açıklama girin..." />
-          </div>
-        </div>
-        <button class="primary save-btn" onclick="saveTx()">Kaydet</button>
+  <div id="view-accounts">
+    <div class="period-card">
+      <div class="sub" id="period-card-label">Aktif Dönem Özeti</div>
+      <div class="bars">
+        <div class="bar-box inc"><div class="sub">GELİR</div><div class="val" id="sum-inc">0,00 ₺</div></div>
+        <div class="bar-box exp"><div class="sub">GİDER</div><div class="val" id="sum-exp">0,00 ₺</div></div>
       </div>
-    </section>
-  </main>
-
-  <div class="modal-backdrop" id="periodModal" onclick="if(event.target===this)closePeriodModal()">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2>Dönem Sırası &amp; Hesap Başlangıcı Yönetimi</h2>
-        <button class="sm" onclick="closePeriodModal()">Kapat</button>
+      <div class="net-box" id="sum-net-box">
+        <span class="sub" style="margin:0;">SON DURUM</span>
+        <span class="val neu" id="sum-net">0,00 ₺</span>
       </div>
+    </div>
+    <div id="accounts-list"></div>
+  </div>
 
-      <div class="period-bar">
-        <label class="muted">Dönem Adı: <input id="periodNameInput" style="width:150px;" onchange="renameActivePeriod(this.value)" /></label>
-        <label class="muted">Hangi dönemden sonra:
-          <select id="afterPeriodSelect" onchange="setAfterPeriod(this.value)"></select>
-        </label>
-        <label class="muted">Kaynak Dönem (Son Hal - Manuel):
-          <select id="sourcePeriodSelect" onchange="setSourcePeriod(this.value)"></select>
-        </label>
+  <div id="view-account-detail" style="display:none;">
+    <div class="acc-detail-card">
+      <div class="sub" id="acc-det-group">BANKA</div>
+      <div class="acc-detail-bal" id="acc-det-bal">0,00 ₺</div>
+      <div class="init-bar">
+        <span>Başlangıç Bakiyesi: <strong id="acc-det-init">0,00 ₺</strong></span>
+        <button class="mini-btn" onclick="openInitBalanceModal(activeAccountId)">Düzenle</button>
       </div>
-
-      <div class="ref-strip" id="currencyRefStrip"></div>
-
-      <div class="period-bar" style="margin-bottom:10px;">
-        <input id="newAccName" placeholder="Yeni hesap adı" style="flex:1; min-width:150px;" />
-        <select id="newAccGroup">
-          <option value="NAKİT">NAKİT</option>
-          <option value="BANKA" selected>BANKA</option>
-          <option value="KREDİ KARTI">KREDİ KARTI</option>
-        </select>
-        <select id="newAccCurr">
-          <option value="TRY">TRY</option>
-          <option value="USD">USD</option>
-          <option value="EUR">EUR</option>
-          <option value="XAU">XAU</option>
-        </select>
-        <input id="newAccOpen" type="number" step="0.01" placeholder="Başlangıç" style="width:110px; text-align:right;" value="0" />
-        <button class="primary" onclick="addAccountToPeriod()">Başlangıç Ekle</button>
+      <div class="bars" style="margin-top:0;">
+        <div class="bar-box inc"><div class="sub">GELİR</div><div class="val" id="acc-det-inc">0,00 ₺</div></div>
+        <div class="bar-box exp"><div class="sub">GİDER</div><div class="val" id="acc-det-exp">0,00 ₺</div></div>
       </div>
+      <div class="toolbar" style="padding:12px 0 0;">
+        <button onclick="openTx('INC', activeAccountId)">+ Gelir Ekle</button>
+        <button onclick="openTx('EXP', activeAccountId)">- Gider Ekle</button>
+        <button onclick="openTx('TRF', activeAccountId)">⇄ Transfer</button>
+      </div>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span>HESAP HAREKETLERİ</span><span id="acc-det-count">0 kayıt</span></div>
+      <div id="acc-det-txs"></div>
+    </div>
+  </div>
 
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Hesap</th>
-              <th>Kur</th>
-              <th class="right">Ref Sonu</th>
-              <th class="right">Başlangıç</th>
-              <th class="right">Ref'e Göre Güncelle</th>
-              <th class="right">Dönem Sonu</th>
-              <th>Durum</th>
-            </tr>
-          </thead>
-          <tbody id="periodAccountsBody"></tbody>
-        </table>
+  <div id="view-tx" style="display:none;">
+    <div class="filter-top-bar">
+      <button class="filter-btn" id="btn-filter-toggle" onclick="toggleFilterPanel()">
+        <span>▼ Filtrele</span>
+        <span id="filter-badge" style="display:none;background:var(--accent);color:#06160e;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">Aktif</span>
+      </button>
+      <button class="filter-clear-btn" id="btn-filter-clear" style="display:none;" onclick="clearFilters()">Temizle</button>
+    </div>
+    <div class="filter-panel" id="filter-panel">
+      <div class="filter-grid-2">
+        <div><label class="fld">Başlangıç Tarihi</label><input id="flt-date-from" type="date" onchange="applyFilters()" /></div>
+        <div><label class="fld">Bitiş Tarihi</label><input id="flt-date-to" type="date" onchange="applyFilters()" /></div>
+      </div>
+      <label class="fld">Kategori</label><select id="flt-category" onchange="applyFilters()"></select>
+      <label class="fld">Hesap</label><select id="flt-account" onchange="applyFilters()"></select>
+      <label class="fld">Giriş / Çıkış Türü</label>
+      <select id="flt-flow" onchange="applyFilters()">
+        <option value="ALL">Tümü (Giriş, Çıkış ve Transfer)</option>
+        <option value="IN">Para Girişleri (Gelir + Gelen Transfer)</option>
+        <option value="OUT">Para Çıkışları (Gider + Giden Transfer)</option>
+        <option value="INC">Sadece Gelir</option>
+        <option value="EXP">Sadece Gider</option>
+        <option value="TRF">Sadece Transfer</option>
+      </select>
+    </div>
+    <div class="filter-summary-bar" id="filter-summary">
+      <div class="bars" style="margin-top:0;">
+        <div class="bar-box inc"><div class="sub">FİLTRE GİRİŞ</div><div class="val" id="flt-sum-in">0,00 ₺</div></div>
+        <div class="bar-box exp"><div class="sub">FİLTRE ÇIKIŞ</div><div class="val" id="flt-sum-out">0,00 ₺</div></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span>DÖNEM İŞLEMLERİ</span><span id="all-tx-count">0 kayıt</span></div>
+      <div id="tx-list"></div>
+    </div>
+  </div>
+
+  <div id="view-report" style="display:none;">
+    <div class="period-card">
+      <div class="sub" id="rpt-period-label">KATEGORİK RAPOR</div>
+      <div class="rpt-tabs">
+        <button class="rpt-tab inc" id="rpt-tab-INC" onclick="setReportMode('INC')">Gelir</button>
+        <button class="rpt-tab exp active" id="rpt-tab-EXP" onclick="setReportMode('EXP')">Gider</button>
+        <button class="rpt-tab both" id="rpt-tab-BOTH" onclick="setReportMode('BOTH')">Gelir ve Gider</button>
+      </div>
+      <div class="filter-grid-2" style="margin-top:10px;text-align:left;">
+        <div><label class="fld">Başlangıç (Opsiyonel)</label><input id="rpt-from" type="date" onchange="renderReport()" /></div>
+        <div><label class="fld">Bitiş (Opsiyonel)</label><input id="rpt-to" type="date" onchange="renderReport()" /></div>
+      </div>
+      <div class="bars">
+        <div class="bar-box" id="rpt-sum-box"><div class="sub" id="rpt-sum-label">TOPLAM GİDER</div><div class="val" id="rpt-total-val" style="color:var(--red);font-size:19px;font-weight:700;">0,00 ₺</div></div>
+        <div class="bar-box"><div class="sub">KATEGORİ SAYISI</div><div class="val" id="rpt-cat-count" style="font-size:19px;font-weight:700;">0</div></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span id="rpt-list-hdr">KATEGORİ BAZLI HARCAMALAR</span><span id="rpt-tx-count">0 kayıt</span></div>
+      <div id="report-list"></div>
+    </div>
+  </div>
+
+  <div id="view-settings" style="display:none;">
+    <div class="settings-card-box">
+      <div class="settings-menu-item" onclick="openSettingsPeriods()">
+        <div><div class="settings-menu-title">Dönem Yönetimi</div><div class="row-sub" id="set-per-sub">Dönem ekle, sırala, aktif seç ve başlangıç devri yap</div></div>
+        <span style="color:var(--muted);font-size:20px;">›</span>
+      </div>
+      <div class="settings-menu-item" onclick="openSettingsCategories()">
+        <div><div class="settings-menu-title">Kategori Seç</div><div class="row-sub" id="set-cat-sub">Kategorileri görüntüle, ekle veya çıkar</div></div>
+        <span style="color:var(--muted);font-size:20px;">›</span>
+      </div>
+      <div class="settings-menu-item" onclick="openSettingsAccounts()">
+        <div><div class="settings-menu-title">Hesap Yönetimi</div><div class="row-sub" id="set-acc-sub">Yeni hesap ekle, ismini düzenle veya kaldır</div></div>
+        <span style="color:var(--muted);font-size:20px;">›</span>
+      </div>
+      <div class="settings-menu-item" onclick="openSettingsData()">
+        <div><div class="settings-menu-title">Veri ve Yedekleme</div><div class="row-sub">JSON yedek, içe aktar, bulut hesabı ve sıfırla</div></div>
+        <span style="color:var(--muted);font-size:20px;">›</span>
       </div>
     </div>
   </div>
 
+  <div id="view-settings-periods" style="display:none;">
+    <div class="acc-add-box" style="margin-bottom:12px;">
+      <label class="fld" for="settings-period-select">Aktif Dönemi Seç (Seçilen Açık, Diğerleri Kapalı)</label>
+      <select id="settings-period-select" style="margin-bottom:0;" onchange="switchPeriod(this.value)"></select>
+    </div>
+
+    <div class="acc-add-box">
+      <div class="modal-title" style="margin-bottom:6px;">Yeni Dönem Ekle</div>
+      <label class="fld">Dönem Adı</label>
+      <input id="new-period-name" type="text" placeholder="Örn: Aralık 2026" />
+      <label class="fld">Eklenecek Yer</label>
+      <select id="new-period-pos">
+        <option value="end">Listenin sonuna ekle</option>
+        <option value="start">Listenin başına ekle</option>
+      </select>
+      <button class="action save" style="margin-bottom:0;" onclick="addPeriodSimple()">Yeni Dönem Ekle</button>
+    </div>
+
+    <div class="acc-add-box">
+      <div class="modal-title" style="margin-bottom:6px;">Hesap Başlangıcı Ekle / Güncelle</div>
+      <div class="cfg-note">Hangi dönemin son halinin hangi dönemin başlangıcı olacağını seç. Her satırda kaynak dönemin son durumu referans görünür; <strong>Ekle</strong> ile kutuya aktarabilir veya elle yazabilirsin.</div>
+      <div class="filter-grid-2">
+        <div>
+          <label class="fld">Kaynak Dönem (Son Durum)</label>
+          <select id="carry-src-period" onchange="syncCarryDraftFromTarget()"></select>
+        </div>
+        <div>
+          <label class="fld">Hedef Dönem (Başlangıç)</label>
+          <select id="carry-dst-period" onchange="syncCarryDraftFromTarget()"></select>
+        </div>
+      </div>
+      <div id="carry-accounts-list"></div>
+      <button class="action save" style="margin-bottom:0;" onclick="applyCarryToTarget()">Başlangıç Bakiyelerini Uygula</button>
+    </div>
+
+    <div class="section">
+      <div class="group-hdr"><span>DÖNEMLER (SIRALAMA: ESKİ → YENİ)</span><span id="per-count">0 dönem</span></div>
+      <div id="periods-list"></div>
+    </div>
+  </div>
+
+  <div id="view-settings-categories" style="display:none;">
+    <div class="cat-add-bar">
+      <label class="fld" for="new-cat-input" style="margin-bottom:0;">Yeni Kategori Adı</label>
+      <input id="new-cat-input" type="text" placeholder="Örn: Yakıt, Aidat, Nakit" />
+      <button class="action save" onclick="addCategory()">Ekle</button>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span>KATEGORİLER</span><span id="cat-count">0 kategori</span></div>
+      <div id="cat-list"></div>
+    </div>
+  </div>
+
+  <div id="view-settings-accounts" style="display:none;">
+    <div class="acc-add-box">
+      <label class="fld">Hesap Adı</label><input id="new-acc-name" type="text" placeholder="Örn: Ziraat Bankası, Yedek Nakit" />
+      <label class="fld">Hesap Grubu</label>
+      <select id="new-acc-group"><option value="NAKİT">NAKİT</option><option value="BANKA" selected>BANKA</option><option value="KREDİ KARTI">KREDİ KARTI</option></select>
+      <label class="fld">Başlangıç Bakiyesi (₺)</label><input id="new-acc-init" type="number" step="0.01" placeholder="Örn: 0" />
+      <button class="action save" style="margin-bottom:0;" onclick="addAccount()">Hesap Ekle</button>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span>MEVCUT HESAPLAR</span><span id="acc-manage-count">0 hesap</span></div>
+      <div id="acc-manage-list"></div>
+    </div>
+  </div>
+
+  <div id="view-settings-data" style="display:none;">
+    <div class="acc-add-box">
+      <button class="data-action-btn" onclick="exportJSON()"><span>JSON Yedek</span><span class="row-sub">Tüm dönemleri .json olarak indir</span></button>
+      <button class="data-action-btn" onclick="triggerImportJSON()"><span>JSON İçe Aktar</span><span class="row-sub">Yedek .json dosyasını yükle</span></button>
+      <input id="import-json-input" type="file" accept="application/json,.json" style="display:none;" onchange="handleImportJSON(event)" />
+      <button class="data-action-btn" onclick="exportCSV()"><span>CSV Aktar</span><span class="row-sub">Aktif dönem işlemlerini .csv indir</span></button>
+      <button class="data-action-btn danger" onclick="resetDemo()"><span>Aktif Dönemi Sıfırla</span><span style="font-size:12px;">Seçili dönemi temizle</span></button>
+    </div>
+    <div class="acc-add-box" style="margin-top:0;">
+      <div class="modal-title" style="margin-bottom:6px;">Bulut Hesabı ve Senkronizasyon</div>
+      <div class="cloud-status-row">
+        <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          <span class="sync-dot offline" id="sync-dot"></span>
+          <span id="sync-status-text">Yerel mod (Çevrimdışı)</span>
+        </div>
+        <button class="mini-btn" id="btn-sync-now" onclick="syncNow()">Senkron</button>
+      </div>
+      <div class="row-sub" id="cloud-account-info" style="margin-bottom:10px;">Henüz bulut oturumu açık değil (Yerel mod).</div>
+      <button class="data-action-btn" id="btn-auth-settings" onclick="openAuthModal()"><span>Hesap Giriş / Kayıt</span><span class="row-sub">E-posta ve şifre</span></button>
+      <button class="data-action-btn" onclick="migrateLocalToCloud()"><span>Yerel Veriyi Buluta Aktar</span><span class="row-sub">Mevcut kayıtları hesaba yaz</span></button>
+      <button class="data-action-btn danger" id="btn-logout-settings" style="display:none;" onclick="cloudLogout()"><span>Oturumu Kapat</span><span style="font-size:12px;">Çıkış yap</span></button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <div class="modal-title" id="modal-title">Yeni İşlem</div>
+      <div class="tabs">
+        <button class="tab exp active" id="tab-EXP" onclick="setMode('EXP')">GİDER</button>
+        <button class="tab inc" id="tab-INC" onclick="setMode('INC')">GELİR</button>
+        <button class="tab trf" id="tab-TRF" onclick="setMode('TRF')">TRANSFER</button>
+      </div>
+      <label class="fld">Tarih (GG.AA.YYYY)</label>
+      <input id="tx-date" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
+      <label class="fld">Tutar (₺)</label><input id="tx-amount" type="number" step="0.01" placeholder="Örn: 1250" />
+      <div id="wrap-from"><label class="fld" id="lbl-from">Hesap</label><select id="tx-from"></select></div>
+      <div id="wrap-to" style="display:none;"><label class="fld">Aktarılan Hesap</label><select id="tx-to"></select></div>
+      <div id="wrap-cat"><label class="fld">Kategori</label><select id="tx-cat"></select></div>
+      <label class="fld">Açıklama</label>
+      <input id="tx-note" type="text" enterkeyhint="done" placeholder="Örn: market, elektrik faturası" onkeydown="if(event.key==='Enter'){event.preventDefault();saveTx();}" />
+      <button class="action save" onclick="saveTx()">KAYDET</button>
+      <button class="action danger" id="btn-modal-del" style="display:none;" onclick="deleteCurrentEditing()">BU İŞLEMİ SİL</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="init-modal" onclick="if(event.target===this)closeInitModal()">
+    <div class="modal">
+      <div class="modal-title" id="init-modal-title">Başlangıç Bakiyesi</div>
+      <label class="fld">Tarih (GG.AA.YYYY)</label>
+      <input id="init-date-input" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
+      <label class="fld">Başlangıç Bakiyesi / Tutar (₺)</label><input id="init-balance-input" type="number" step="0.01" />
+      <label class="fld">Kategori</label><select id="init-cat-input"></select>
+      <label class="fld">Açıklama</label><input id="init-note-input" type="text" />
+      <button class="action save" onclick="saveInitBalance()">KAYDET</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="edit-acc-modal" onclick="if(event.target===this)closeEditAccModal()">
+    <div class="modal">
+      <div class="modal-title">Hesap Adını Düzenle</div>
+      <label class="fld">Yeni Hesap Adı</label><input id="edit-acc-name-input" type="text" />
+      <label class="fld">Hesap Grubu</label>
+      <select id="edit-acc-group-input"><option value="NAKİT">NAKİT</option><option value="BANKA">BANKA</option><option value="KREDİ KARTI">KREDİ KARTI</option></select>
+      <button class="action save" onclick="saveEditAccount()">KAYDET</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="edit-period-modal" onclick="if(event.target===this)closeEditPeriodModal()">
+    <div class="modal">
+      <div class="modal-title">Dönem Adını Düzenle</div>
+      <label class="fld">Yeni Dönem Adı</label>
+      <input id="edit-period-name-input" type="text" enterkeyhint="done" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPeriod();}" />
+      <button class="action save" onclick="saveEditPeriod()">KAYDET</button>
+    </div>
+  </div>
+
+  <div class="auth-overlay" id="auth-modal" onclick="if(event.target===this&&cloudSession?.access_token)closeAuthModal()">
+    <div class="auth-card">
+      <div class="modal-title">Bulut Defter Girişi</div>
+      <div class="cfg-note" id="auth-note">Hem telefondan hem bilgisayardan aynı e-posta ve şifre ile giriş yapın.</div>
+      <label class="fld">E-posta</label><input id="sb-email" type="email" placeholder="ornek@mail.com" />
+      <label class="fld">Şifre</label><input id="sb-password" type="password" placeholder="••••••••" />
+      <div class="auth-row-btns">
+        <button class="action save" style="margin-bottom:0;" onclick="cloudSignIn()">GİRİŞ YAP</button>
+        <button class="action" style="background:var(--panel-2);margin-bottom:0;" onclick="cloudSignUp()">KAYIT OL</button>
+      </div>
+      <button class="action" style="background:transparent;margin-top:8px;margin-bottom:0;" id="btn-offline-continue" onclick="continueOffline()">Çevrimdışı Devam Et</button>
+      <div class="row-sub" id="auth-msg" style="margin-top:8px;color:#ff9c9c;"></div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="active" id="nav-accounts" onclick="switchView('accounts')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h5M8 17h3"/></svg>
+      <span>HESAPLAR</span>
+    </button>
+    <button id="nav-tx" onclick="switchView('tx')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.3 2.3 4.7-5"/></svg>
+      <span>İŞLEMLER</span>
+    </button>
+    <button id="nav-report" onclick="switchView('report')">
+      <svg viewBox="0 0 24 24"><path d="M5 19V11M12 19V5M19 19v-7"/></svg>
+      <span>RAPOR</span>
+    </button>
+    <button onclick="openTx('INC', activeAccountId)" style="color:var(--green);">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+      <span>GELİR</span>
+    </button>
+    <button onclick="openTx('EXP', activeAccountId)" style="color:var(--red);">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+      <span>GİDER</span>
+    </button>
+  </nav>
+
   <script>
-    const STORAGE_KEY = "vakif_hesabim_periods_v1";
-    const CURRENCIES = ["TRY", "USD", "EUR", "XAU"];
-    let txType = "GIDER";
-    let selectedAccId = "a_vakif";
+    const STORAGE_KEY = 'aylik_butcemiz_v15';
+    const CLOUD_CFG_KEY = 'aylik_butcemiz_cloud_cfg_v1';
+    const CLOUD_SESSION_KEY = 'aylik_butcemiz_cloud_session_v1';
+    const OFFLINE_OPT_KEY = 'aylik_butcemiz_offline_opt_v1';
+    const DEFAULT_CLOUD_CFG = {
+      url: 'https://idshhkphxlhudegjnlyn.supabase.co',
+      key: 'sb_publishable_ISjG1H108kJ7be11roDbcQ_nw5x6CdP'
+    };
 
-    let state = loadState();
+    const DEFAULT_ACCOUNTS = [
+      { id: 'cash', group: 'NAKİT', name: 'Nakit Hesabım', initialBalance: 0.00 },
+      { id: 'isbank', group: 'BANKA', name: 'İş Bankası Hesabım', initialBalance: 0.00 },
+      { id: 'kuveytturk', group: 'BANKA', name: 'KuveytTürk Hesabım', initialBalance: 0.00 },
+      { id: 'vakif', group: 'BANKA', name: 'Vakıf Hesabım', initialBalance: 0.00 },
+      { id: 'kk', group: 'KREDİ KARTI', name: 'Kredi Kartı', initialBalance: 0.00 }
+    ];
 
-    function defaultState() {
+    const DEFAULT_CATEGORIES = [
+      'MAAŞ','NAKİT','YATIRIM','MUTFAK GİDERLERİ','EV HARCAMALARI','ARAÇ YAKIT','ARAÇ GİDERLERİ',
+      'GİYİM','EĞLENCE','EĞİTİM HARCAMALARI','SAĞLIK HARCAMALARI','DİĞER HARCAMALAR','ELEKTRİK',
+      'SU','İNTERNET','DOĞALGAZ','TELEFON FATİH','TELEFON MERYEM','KİRA','KREDİ KARTI ÖDEMESİ',
+      'BORÇ ALACAK VERECEK','TRANSFER'
+    ];
+
+    function makeDefaultState() {
+      const pId = 'p_' + Date.now();
       return {
-        activePeriodId: "p_2026_12",
+        activePeriodId: pId,
         periods: [
           {
-            id: "p_2026_11",
-            name: "KASIM 2026",
-            afterPeriodId: "",
-            sourceClosingPeriodId: "",
-            accounts: [
-              { id: "a_nakit_11", name: "Nakit Hesabım", group: "NAKİT", currency: "TRY", openBalance: 5000, closingBalance: 5200, active: true },
-              { id: "a_is_11", name: "İş Bankası Hesabım", group: "BANKA", currency: "TRY", openBalance: 0, closingBalance: 0, active: true },
-              { id: "a_kuveyt_11", name: "KuveytTürk Hesabım", group: "BANKA", currency: "TRY", openBalance: -230000, closingBalance: -230000, active: true },
-              { id: "a_vakif_11", name: "Vakıf Hesabım", group: "BANKA", currency: "TRY", openBalance: 28064.98, closingBalance: 252797.98, active: true },
-              { id: "a_kk_11", name: "Kredi Kartı", group: "KREDİ KARTI", currency: "TRY", openBalance: 0, closingBalance: 0, active: true }
-            ]
-          },
-          {
-            id: "p_2026_12",
-            name: "ARALIK 2026",
-            afterPeriodId: "p_2026_11",
-            sourceClosingPeriodId: "p_2026_11",
-            accounts: [
-              { id: "a_nakit", name: "Nakit Hesabım", group: "NAKİT", currency: "TRY", openBalance: 0, closingBalance: 5200, active: true },
-              { id: "a_is", name: "İş Bankası Hesabım", group: "BANKA", currency: "TRY", openBalance: 0, closingBalance: 0, active: true },
-              { id: "a_kuveyt", name: "KuveytTürk Hesabım", group: "BANKA", currency: "TRY", openBalance: 0, closingBalance: -230000, active: true },
-              { id: "a_vakif", name: "Vakıf Hesabım", group: "BANKA", currency: "TRY", openBalance: 28064.98, closingBalance: 252797.98, active: true },
-              { id: "a_kk", name: "Kredi Kartı", group: "KREDİ KARTI", currency: "TRY", openBalance: 0, closingBalance: 0, active: true }
-            ]
+            id: pId,
+            name: 'Aralık 2026 Ekstre',
+            closed: false,
+            accounts: structuredClone(DEFAULT_ACCOUNTS),
+            categories: [...DEFAULT_CATEGORIES],
+            txs: []
           }
         ]
       };
     }
 
+    function normalizeState(rawObj) {
+      if (!rawObj || typeof rawObj !== 'object') return makeDefaultState();
+      if (Array.isArray(rawObj.periods) && rawObj.periods.length) {
+        const periods = rawObj.periods.map((p, idx) => ({
+          id: p.id || `p_${idx}_${Date.now()}`,
+          name: p.name || `Dönem ${idx + 1}`,
+          closed: Boolean(p.closed),
+          accounts: Array.isArray(p.accounts) && p.accounts.length ? p.accounts : structuredClone(DEFAULT_ACCOUNTS),
+          categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
+          txs: Array.isArray(p.txs) ? p.txs : []
+        }));
+        const activePeriodId = periods.some(p => p.id === rawObj.activePeriodId) ? rawObj.activePeriodId : periods[periods.length - 1].id;
+        periods.forEach(p => { p.closed = p.id !== activePeriodId; });
+        return { activePeriodId, periods };
+      }
+      const pId = 'p_legacy_' + Date.now();
+      return {
+        activePeriodId: pId,
+        periods: [
+          {
+            id: pId,
+            name: 'Mevcut Dönem',
+            closed: false,
+            accounts: Array.isArray(rawObj.accounts) && rawObj.accounts.length ? rawObj.accounts : structuredClone(DEFAULT_ACCOUNTS),
+            categories: Array.isArray(rawObj.categories) && rawObj.categories.length ? rawObj.categories : [...DEFAULT_CATEGORIES],
+            txs: Array.isArray(rawObj.txs) ? rawObj.txs : []
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let mode = 'EXP', reportMode = 'EXP', currentView = 'accounts', activeAccountId = null;
+    let editingTxId = null, editingInitAccId = null, editingAccId = null, editingPeriodId = null;
+    let carryDraftMap = {};
+    let filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL' };
+    const savedCfg = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}') || {};
+    let cloudCfg = {
+      url: (savedCfg.url || DEFAULT_CLOUD_CFG.url || '').trim().replace(/\/+$/, ''),
+      key: (savedCfg.key || DEFAULT_CLOUD_CFG.key || '').trim(),
+      email: savedCfg.email || ''
+    };
+    let cloudSession = JSON.parse(localStorage.getItem(CLOUD_SESSION_KEY) || 'null');
+    let cloudSyncTimer = null;
+    let historyReady = false;
+
+    function getActivePeriod() {
+      state = normalizeState(state);
+      return state.periods.find(p => p.id === state.activePeriodId) || state.periods[0];
+    }
+
+    function pushNavTrap() { try { history.pushState({ appGuard: true, view: currentView }, '', location.href); historyReady = true; } catch {} }
+    function closeTopModal() {
+      const auth = document.getElementById('auth-modal');
+      if (auth && auth.classList.contains('open')) {
+        if (cloudSession?.access_token) { closeAuthModal(); return true; }
+        return false;
+      }
+      if (document.getElementById('modal').classList.contains('open')) { closeModal(); return true; }
+      if (document.getElementById('init-modal').classList.contains('open')) { closeInitModal(); return true; }
+      if (document.getElementById('edit-acc-modal').classList.contains('open')) { closeEditAccModal(); return true; }
+      if (document.getElementById('edit-period-modal').classList.contains('open')) { closeEditPeriodModal(); return true; }
+      return false;
+    }
+    window.addEventListener('popstate', function () {
+      if (closeTopModal()) { pushNavTrap(); return; }
+      if (currentView !== 'accounts') { goBack(); pushNavTrap(); return; }
+      pushNavTrap();
+    });
+    try {
+      if (!history.state || !history.state.appGuard) {
+        history.replaceState({ appGuard: true, view: 'accounts' }, '', location.href);
+        history.pushState({ appGuard: true, view: 'accounts' }, '', location.href);
+        historyReady = true;
+      }
+    } catch {}
+
+    const uid = (p='tx') => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
+    const todayISO = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+    function isValidCalendarYMD(y, m, d) {
+      const year = Number(y), month = Number(m), day = Number(d);
+      if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+      if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+      const dt = new Date(Date.UTC(year, month - 1, day));
+      return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+    }
+    const normalizeISO = s => {
+      if (!s) return '';
+      const str = String(s).trim();
+      const iso = str.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+      if (iso && isValidCalendarYMD(iso[1], iso[2], iso[3])) {
+        return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+      }
+      const tr = str.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+      if (tr && isValidCalendarYMD(tr[3], tr[2], tr[1])) {
+        return `${tr[3]}-${tr[2].padStart(2,'0')}-${tr[1].padStart(2,'0')}`;
+      }
+      return '';
+    };
+    function autoFormatDateInput(el) {
+      const digits = String(el.value || '').replace(/\D/g, '').slice(0, 8);
+      let out = digits;
+      if (digits.length > 4) out = `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4)}`;
+      else if (digits.length > 2) out = `${digits.slice(0, 2)}.${digits.slice(2)}`;
+      if (el.value !== out) el.value = out;
+    }
+    const isFutureISO = s => { const iso = normalizeISO(s); return iso !== '' && iso > todayISO(); };
+    const formatDateTR = s => {
+      const iso = normalizeISO(s);
+      if (iso) return iso.split('-').reverse().join('.');
+      return (/^\d{4}-\d{2}-\d{2}$/.test(s||'')) ? s.split('-').reverse().join('.') : (s||'');
+    };
+    const fmt = n => Number(n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₺';
+    const fmtSigned = n => { const num = Number(n||0); return (num > 0 ? '+' : '') + fmt(num); };
+    const escapeHtml = s => String(s??'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      return defaultState();
+        if (!raw) return makeDefaultState();
+        return normalizeState(JSON.parse(raw));
+      } catch { return makeDefaultState(); }
     }
+    function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); clearTimeout(cloudSyncTimer); cloudSyncTimer = setTimeout(pushToCloud, 450); }
+    function getAccName(id) { const p = getActivePeriod(); return (p.accounts.find(x => x.id === id) || {}).name || '(Silinmiş Hesap)'; }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    function calcPeriodAccountBalance(period, accId) {
+      const acc = period.accounts.find(a => a.id === accId);
+      const hasOpeningTx = period.txs.some(t => t.isOpeningBalance && t.fromId === accId);
+      let bal = hasOpeningTx ? 0 : Number(acc?.initialBalance || 0);
+      for (const t of period.txs) {
+        if (t.type === 'INC' && t.fromId === accId) bal += Number(t.amount || 0);
+        else if (t.type === 'EXP' && t.fromId === accId) bal -= Number(t.amount || 0);
+        else if (t.type === 'TRF' && t.fromId !== t.toId) {
+          if (t.fromId === accId) bal -= Number(t.amount || 0);
+          if (t.toId === accId) bal += Number(t.amount || 0);
+        }
+      }
+      return bal;
     }
+    function calcAccountBalance(accId) { return calcPeriodAccountBalance(getActivePeriod(), accId); }
 
-    const getPeriod = (id) => state.periods.find(p => p.id === id);
-    const getActivePeriod = () => getPeriod(state.activePeriodId) || state.periods[0];
-
-    function addPeriod() {
-      const p = getActivePeriod();
-      const id = "p_" + Date.now();
-      const newPeriod = {
-        id,
-        name: "YENİ DÖNEM " + (state.periods.length + 1),
-        afterPeriodId: p ? p.id : "",
-        sourceClosingPeriodId: p ? p.id : "",
-        accounts: []
-      };
-      state.periods.push(newPeriod);
-      state.activePeriodId = id;
-      saveState();
-      render();
-    }
-
-    function switchPeriod(id) {
-      state.activePeriodId = id;
-      saveState();
-      render();
-    }
-
-    function renameActivePeriod(name) {
-      const p = getActivePeriod();
-      if (p && name.trim()) { p.name = name.trim(); saveState(); render(); }
-    }
-
-    function setAfterPeriod(id) {
-      const p = getActivePeriod();
-      if (p) { p.afterPeriodId = id; saveState(); render(); }
-    }
-
-    function setSourcePeriod(id) {
-      const p = getActivePeriod();
-      if (p) { p.sourceClosingPeriodId = id; saveState(); render(); }
-    }
-
-    function setTxType(type) {
-      txType = type;
-      document.getElementById("btnGider").className = "type-btn" + (type === "GIDER" ? " active-gider" : "");
-      document.getElementById("btnGelir").className = "type-btn" + (type === "GELİR" ? " active-gelir" : "");
-      document.getElementById("btnTransfer").className = "type-btn" + (type === "TRANSFER" ? " active-transfer" : "");
-    }
-
-    function saveTx() {
-      const p = getActivePeriod();
-      const accId = document.getElementById("txAccount").value;
-      const amt = Number(document.getElementById("txAmount").value || 0);
-      if (!p || !accId || !amt) return;
-      const acc = p.accounts.find(a => a.id === accId);
-      if (!acc) return;
-      if (txType === "GIDER") acc.closingBalance = Number(acc.closingBalance || 0) - amt;
-      if (txType === "GELİR") acc.closingBalance = Number(acc.closingBalance || 0) + amt;
-      document.getElementById("txAmount").value = "";
-      document.getElementById("txDesc").value = "";
-      saveState();
-      render();
-    }
-
-    function getSourceTotals(sourceId) {
-      const totals = {};
-      CURRENCIES.forEach(c => totals[c] = 0);
-      const src = getPeriod(sourceId);
-      if (!src) return totals;
-      src.accounts.forEach(a => {
-        totals[a.currency] = (totals[a.currency] || 0) + Number(a.closingBalance || 0);
+    function hideAllViews() { ['view-accounts','view-tx','view-report','view-account-detail','view-settings','view-settings-periods','view-settings-categories','view-settings-accounts','view-settings-data'].forEach(id => document.getElementById(id).style.display = 'none'); }
+    function getTxSortDate(t) { return t.isoDate || normalizeISO(t.date) || ''; }
+    function sortTxsDesc(arr) {
+      return arr.slice().sort((a,b) => {
+        const da = getTxSortDate(a), db = getTxSortDate(b);
+        if (da !== db) return db.localeCompare(da);
+        const seqDiff = Number(b.seq||0) - Number(a.seq||0);
+        if (seqDiff !== 0) return seqDiff;
+        return String(b.id||'').localeCompare(String(a.id||''));
       });
-      return totals;
+    }
+    function hasActiveFilters() { return Boolean(filters.dateFrom || filters.dateTo || filters.category!=='ALL' || filters.accountId!=='ALL' || filters.flow!=='ALL'); }
+
+    function populateFilterSelects() {
+      const p = getActivePeriod();
+      const catSel = document.getElementById('flt-category'), accSel = document.getElementById('flt-account');
+      const allCats = Array.from(new Set([...p.categories, ...p.txs.map(t=>t.category).filter(Boolean)]));
+      catSel.innerHTML = '<option value="ALL">Tüm Kategoriler</option>' + allCats.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      catSel.value = allCats.includes(filters.category) ? filters.category : 'ALL';
+      accSel.innerHTML = '<option value="ALL">Tüm Hesaplar</option>' + p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
+      accSel.value = p.accounts.some(a=>a.id===filters.accountId) ? filters.accountId : 'ALL';
+    }
+    function toggleFilterPanel() { const open = document.getElementById('filter-panel').classList.toggle('open'); document.getElementById('btn-filter-toggle').querySelector('span').textContent = open ? '▲ Filtrele' : '▼ Filtrele'; }
+    function applyFilters() { filters = { dateFrom: document.getElementById('flt-date-from').value, dateTo: document.getElementById('flt-date-to').value, category: document.getElementById('flt-category').value, accountId: document.getElementById('flt-account').value, flow: document.getElementById('flt-flow').value }; render(); }
+    function clearFilters() { filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' }; ['flt-date-from','flt-date-to'].forEach(id=>document.getElementById(id).value=''); document.getElementById('flt-flow').value='ALL'; render(); }
+    function getFilteredTxs() {
+      const p = getActivePeriod();
+      return sortTxsDesc(p.txs).filter(t => {
+        const d = getTxSortDate(t);
+        if (filters.dateFrom && d && d < filters.dateFrom) return false;
+        if (filters.dateTo && d && d > filters.dateTo) return false;
+        if (filters.category !== 'ALL' && t.category !== filters.category) return false;
+        if (filters.accountId !== 'ALL') {
+          const matchAcc = t.type === 'TRF'
+            ? (t.fromId === filters.accountId || t.toId === filters.accountId)
+            : (t.fromId === filters.accountId);
+          if (!matchAcc) return false;
+        }
+        if (filters.flow === 'INC') return t.type === 'INC';
+        if (filters.flow === 'EXP') return t.type === 'EXP';
+        if (filters.flow === 'TRF') return t.type === 'TRF';
+        if (filters.flow === 'IN') return t.type === 'INC' || (t.type === 'TRF' && (filters.accountId==='ALL' || t.toId===filters.accountId));
+        if (filters.flow === 'OUT') return t.type === 'EXP' || (t.type === 'TRF' && (filters.accountId==='ALL' || t.fromId===filters.accountId));
+        return true;
+      });
+    }
+    function buildTxRowHtml(t, focusAcc = null) {
+      let color='var(--accent)', prefix='⇄', sub = `${getAccName(t.fromId)} → ${getAccName(t.toId)}`;
+      if (t.type==='INC') { color='var(--green)'; prefix='+'; sub=getAccName(t.fromId); }
+      else if (t.type==='EXP') { color='var(--red)'; prefix='-'; sub=getAccName(t.fromId); }
+      else if (focusAcc) { color = t.fromId===focusAcc ? 'var(--red)' : 'var(--green)'; prefix = t.fromId===focusAcc ? '-' : '+'; }
+      const rawDate = getTxSortDate(t) || t.date;
+      const future = isFutureISO(rawDate);
+      const openingBadge = t.isOpeningBalance ? '<span class="future-tag" style="background:rgba(37,161,142,0.22);color:#8ef2e2;">BAŞLANGIÇ</span>' : '';
+      const rowCls = future ? 'row future-tx' : 'row';
+      const badge = future ? '<span class="future-tag">İLERİ TARİH</span>' : '';
+      return `<div class="${rowCls}"><div class="row-main"><div>${escapeHtml(t.category)}${t.note?' • '+escapeHtml(t.note):''}${openingBadge}${badge}</div><div class="row-sub">${escapeHtml(sub)} • ${formatDateTR(rawDate)}</div><div class="tx-actions"><button class="mini-btn" onclick="editTx('${t.id}')">Düzenle</button><button class="mini-btn del" onclick="deleteTx('${t.id}')">Sil</button></div></div><div class="amt" style="color:${color}">${prefix} ${fmt(t.amount)}</div></div>`;
+    }
+    function renderPeriodNet(inc, exp) { const net = (Number(inc) || 0) - (Number(exp) || 0); const netEl = document.getElementById('sum-net'); if (!netEl) return; netEl.textContent = fmtSigned(net); netEl.className = 'val ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : 'neu'); }
+    function setReportMode(m) {
+      reportMode = m;
+      ['INC','EXP','BOTH'].forEach(x => document.getElementById('rpt-tab-'+x)?.classList.toggle('active', x===m));
+      renderReport();
+    }
+    function renderReport() {
+      const p = getActivePeriod();
+      document.getElementById('rpt-period-label').textContent = `${p.name.toUpperCase()} • KATEGORİK RAPOR`;
+      const from = document.getElementById('rpt-from')?.value || '';
+      const to = document.getElementById('rpt-to')?.value || '';
+      const txs = p.txs.filter(t => {
+        if (t.isOpeningBalance) return false;
+        if (reportMode === 'INC' && t.type !== 'INC') return false;
+        if (reportMode === 'EXP' && t.type !== 'EXP') return false;
+        if (reportMode === 'BOTH' && t.type !== 'INC' && t.type !== 'EXP') return false;
+        const d = getTxSortDate(t);
+        if (from && d && d < from) return false;
+        if (to && d && d > to) return false;
+        return true;
+      });
+      const sumLbl = document.getElementById('rpt-sum-label');
+      const sumVal = document.getElementById('rpt-total-val');
+      const listHdr = document.getElementById('rpt-list-hdr');
+      const totalInc = txs.filter(t=>t.type==='INC').reduce((s,t)=>s+Number(t.amount||0),0);
+      const totalExp = txs.filter(t=>t.type==='EXP').reduce((s,t)=>s+Number(t.amount||0),0);
+      if (reportMode === 'INC') {
+        sumLbl.textContent = 'TOPLAM GELİR';
+        sumVal.textContent = fmt(totalInc);
+        sumVal.style.color = 'var(--green)';
+        listHdr.textContent = 'KATEGORİ BAZLI GELİRLER';
+      } else if (reportMode === 'BOTH') {
+        const net = totalInc - totalExp;
+        sumLbl.textContent = 'NET (GELİR - GİDER)';
+        sumVal.textContent = fmtSigned(net);
+        sumVal.style.color = net > 0 ? 'var(--green)' : net < 0 ? 'var(--red)' : 'var(--muted)';
+        listHdr.textContent = 'KATEGORİ BAZLI GELİR VE GİDER';
+      } else {
+        sumLbl.textContent = 'TOPLAM GİDER';
+        sumVal.textContent = fmt(totalExp);
+        sumVal.style.color = 'var(--red)';
+        listHdr.textContent = 'KATEGORİ BAZLI HARCAMALAR';
+      }
+      const map = new Map();
+      for (const t of txs) {
+        const cat = t.category || 'DİĞER HARCAMALAR';
+        const cur = map.get(cat) || { cat, inc: 0, exp: 0, count: 0 };
+        if (t.type === 'INC') cur.inc += Number(t.amount || 0);
+        if (t.type === 'EXP') cur.exp += Number(t.amount || 0);
+        cur.count += 1;
+        map.set(cat, cur);
+      }
+      const rows = Array.from(map.values()).sort((a, b) => {
+        const va = reportMode === 'INC' ? a.inc : reportMode === 'BOTH' ? (a.inc + a.exp) : a.exp;
+        const vb = reportMode === 'INC' ? b.inc : reportMode === 'BOTH' ? (b.inc + b.exp) : b.exp;
+        return vb - va;
+      });
+      document.getElementById('rpt-cat-count').textContent = String(rows.length);
+      document.getElementById('rpt-tx-count').textContent = `${txs.length} kayıt`;
+      const listEl = document.getElementById('report-list');
+      if (!rows.length) {
+        listEl.innerHTML = '<div class="row"><div class="row-sub">Bu dönemde kayıt yok.</div></div>';
+        return;
+      }
+      const maxVal = Math.max(...rows.map(r => reportMode === 'INC' ? r.inc : reportMode === 'BOTH' ? Math.max(r.inc, r.exp) : r.exp), 1);
+      const baseTotal = reportMode === 'INC' ? Math.max(totalInc, 1) : Math.max(totalExp, 1);
+      listEl.innerHTML = rows.map(r => {
+        const safeCat = encodeURIComponent(r.cat);
+        if (reportMode === 'BOTH') {
+          const pctInc = (r.inc / maxVal) * 100;
+          const pctExp = (r.exp / maxVal) * 100;
+          return `<div class="row clickable" onclick="openCategoryInTx(decodeURIComponent('${safeCat}'), '${from}', '${to}', 'ALL')"><div class="row-main"><div>${escapeHtml(r.cat)} <span class="row-sub">(${r.count} işlem)</span></div><div class="row-sub" style="color:var(--green);">Gelir: ${fmt(r.inc)} • <span style="color:var(--red);">Gider: ${fmt(r.exp)}</span></div><div class="rpt-bar-wrap"><div class="rpt-bar-fill inc" style="width:${pctInc.toFixed(1)}%"></div></div><div class="rpt-bar-wrap" style="margin-top:3px;"><div class="rpt-bar-fill" style="width:${pctExp.toFixed(1)}%"></div></div></div><div class="amt" style="color:var(--accent)">${fmtSigned(r.inc - r.exp)}</div></div>`;
+        }
+        const val = reportMode === 'INC' ? r.inc : r.exp;
+        const pct = (val / baseTotal) * 100;
+        const color = reportMode === 'INC' ? 'var(--green)' : 'var(--red)';
+        const fillCls = reportMode === 'INC' ? 'rpt-bar-fill inc' : 'rpt-bar-fill';
+        return `<div class="row clickable" onclick="openCategoryInTx(decodeURIComponent('${safeCat}'), '${from}', '${to}', '${reportMode}')"><div class="row-main"><div>${escapeHtml(r.cat)} <span class="row-sub">(${r.count} işlem • %${pct.toFixed(1).replace('.', ',')})</span></div><div class="rpt-bar-wrap"><div class="${fillCls}" style="width:${pct.toFixed(1)}%"></div></div></div><div class="amt" style="color:${color}">${fmt(val)}</div></div>`;
+      }).join('');
+    }
+    function openCategoryInTx(category, dateFrom = '', dateTo = '', flow = 'EXP') {
+      filters = { dateFrom, dateTo, category, accountId: 'ALL', flow };
+      document.getElementById('flt-date-from').value = dateFrom;
+      document.getElementById('flt-date-to').value = dateTo;
+      document.getElementById('flt-flow').value = flow;
+      document.getElementById('filter-panel').classList.add('open');
+      switchView('tx');
+      render();
     }
 
-    function applyRefCurrency(curr) {
+    function renderPeriodLabel() {
       const p = getActivePeriod();
-      const totals = getSourceTotals(p.sourceClosingPeriodId);
-      document.getElementById("newAccCurr").value = curr;
-      document.getElementById("newAccOpen").value = Number(totals[curr] || 0);
+      document.getElementById('period-card-label').textContent = `${p.name} • AÇIK`;
     }
 
-    function addAccountToPeriod() {
-      const p = getActivePeriod();
-      const name = document.getElementById("newAccName").value.trim();
-      if (!p || !name) return;
-      const group = document.getElementById("newAccGroup").value;
-      const currency = document.getElementById("newAccCurr").value;
-      const openBalance = Number(document.getElementById("newAccOpen").value || 0);
-      const newAcc = {
-        id: "a_" + Date.now(),
+    function switchPeriod(periodId) {
+      if (!state.periods.some(p => p.id === periodId)) return;
+      state.activePeriodId = periodId;
+      state.periods.forEach(p => { p.closed = p.id !== periodId; });
+      activeAccountId = null;
+      filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' };
+      persist();
+      render();
+    }
+
+    function openEditPeriodModal(id) {
+      const per = state.periods.find(p => p.id === id);
+      if (!per) return;
+      editingPeriodId = id;
+      document.getElementById('edit-period-name-input').value = per.name || '';
+      document.getElementById('edit-period-modal').classList.add('open');
+      if (historyReady) pushNavTrap();
+    }
+
+    function closeEditPeriodModal() {
+      document.getElementById('edit-period-modal').classList.remove('open');
+      editingPeriodId = null;
+    }
+
+    function saveEditPeriod() {
+      const per = state.periods.find(p => p.id === editingPeriodId);
+      const nextName = (document.getElementById('edit-period-name-input').value || '').trim();
+      if (per && nextName) {
+        per.name = nextName;
+        persist();
+      }
+      closeEditPeriodModal();
+      render();
+    }
+
+    function addPeriodSimple() {
+      const ref = getActivePeriod();
+      const nameInput = document.getElementById('new-period-name');
+      const posSel = document.getElementById('new-period-pos');
+      const name = (nameInput?.value || '').trim() || `Dönem ${state.periods.length + 1}`;
+      const newId = 'p_' + Date.now();
+      const newPeriod = {
+        id: newId,
         name,
-        group,
-        currency,
-        openBalance,
-        closingBalance: openBalance,
-        active: true
+        closed: true,
+        accounts: ref.accounts.map(a => ({ ...a, initialBalance: 0 })),
+        categories: [...ref.categories],
+        txs: []
       };
-      p.accounts.push(newAcc);
-      selectedAccId = newAcc.id;
-      document.getElementById("newAccName").value = "";
-      document.getElementById("newAccOpen").value = "0";
-      saveState();
+      if (posSel?.value === 'start') state.periods.unshift(newPeriod);
+      else state.periods.push(newPeriod);
+      nameInput.value = '';
+      persist();
       render();
     }
 
-    function openPeriodModal() {
-      document.getElementById("periodModal").classList.add("open");
+    function movePeriod(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= state.periods.length) return;
+      const tmp = state.periods[index];
+      state.periods[index] = state.periods[target];
+      state.periods[target] = tmp;
+      persist();
       render();
     }
-    function closePeriodModal() {
-      document.getElementById("periodModal").classList.remove("open");
+
+    function syncCarryDraftFromTarget() {
+      const dstId = document.getElementById('carry-dst-period')?.value;
+      const dst = state.periods.find(p => p.id === dstId);
+      if (!dst) return;
+      carryDraftMap = {};
+      for (const a of dst.accounts) {
+        carryDraftMap[a.id] = 0;
+      }
+      renderCarryAccountsList();
+    }
+
+    function renderCarrySelectors() {
+      const srcSel = document.getElementById('carry-src-period');
+      const dstSel = document.getElementById('carry-dst-period');
+      if (!srcSel || !dstSel) return;
+      const opts = state.periods.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+      const prevSrc = srcSel.value;
+      const prevDst = dstSel.value;
+      srcSel.innerHTML = opts;
+      dstSel.innerHTML = opts;
+
+      const activeIdx = Math.max(0, state.periods.findIndex(p => p.id === state.activePeriodId));
+      if (state.periods.some(p => p.id === prevSrc)) srcSel.value = prevSrc;
+      else srcSel.value = state.periods[Math.max(0, activeIdx - 1)].id;
+
+      if (state.periods.some(p => p.id === prevDst)) dstSel.value = prevDst;
+      else dstSel.value = state.periods[activeIdx].id;
+
+      const dst = state.periods.find(p => p.id === dstSel.value);
+      if (dst) {
+        carryDraftMap = {};
+        for (const a of dst.accounts) carryDraftMap[a.id] = 0;
+      }
+      renderCarryAccountsList();
+    }
+
+    function renderCarryAccountsList() {
+      const srcId = document.getElementById('carry-src-period')?.value;
+      const dstId = document.getElementById('carry-dst-period')?.value;
+      const box = document.getElementById('carry-accounts-list');
+      if (!box) return;
+      const src = state.periods.find(p => p.id === srcId);
+      const dst = state.periods.find(p => p.id === dstId);
+      if (!src || !dst) return;
+
+      box.innerHTML = dst.accounts.map(a => {
+        const srcAcc = src.accounts.find(x => x.id === a.id) || src.accounts.find(x => x.name === a.name);
+        const refBal = srcAcc ? calcPeriodAccountBalance(src, srcAcc.id) : 0;
+        const draftVal = Number(carryDraftMap[a.id] ?? 0);
+        return `<div class="opening-row">
+          <div class="opening-row-top">
+            <strong>${escapeHtml(a.name)}</strong>
+            <span class="row-sub" style="margin:0;">${escapeHtml(src.name)} sonu: <strong>${fmt(refBal)}</strong></span>
+          </div>
+          <div class="opening-row-controls">
+            <input type="number" step="0.01" value="${draftVal}" onchange="setCarryDraft('${a.id}', this.value)" />
+            <button class="mini-btn" onclick="takeRefBalance('${a.id}', ${refBal})">Ekle</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function setCarryDraft(accId, rawVal) {
+      const num = parseFloat(rawVal);
+      carryDraftMap[accId] = Number.isFinite(num) ? num : 0;
+    }
+
+    function takeRefBalance(accId, refBal) {
+      carryDraftMap[accId] = Number(refBal || 0);
+      renderCarryAccountsList();
+    }
+
+    function applyCarryToTarget() {
+      const srcId = document.getElementById('carry-src-period')?.value;
+      const dstId = document.getElementById('carry-dst-period')?.value;
+      const src = state.periods.find(p => p.id === srcId);
+      const dst = state.periods.find(p => p.id === dstId);
+      if (!dst) return;
+
+      for (const a of dst.accounts) {
+        const val = Number(carryDraftMap[a.id] ?? 0);
+        a.initialBalance = val;
+        dst.txs = dst.txs.filter(t => !(t.isOpeningBalance && t.fromId === a.id));
+        if (val !== 0) {
+          dst.txs.push({
+            id: 'open_' + a.id + '_' + dst.id,
+            seq: 0,
+            type: val >= 0 ? 'INC' : 'EXP',
+            amount: Math.abs(val),
+            fromId: a.id,
+            toId: a.id,
+            category: 'NAKİT',
+            note: src ? `${src.name} devir` : 'Başlangıç bakiyesi',
+            isoDate: todayISO(),
+            date: formatDateTR(todayISO()),
+            isOpeningBalance: true
+          });
+        }
+      }
+      persist();
+      render();
+      alert(`"${dst.name}" başlangıç bakiyeleri güncellendi.`);
+    }
+
+    function deletePeriod(periodId) {
+      if (state.periods.length <= 1) return alert('En az bir dönem kalmalıdır.');
+      const per = state.periods.find(p => p.id === periodId);
+      if (!per || !confirm(`"${per.name}" paketi kalıcı olarak silinsin mi?`)) return;
+      state.periods = state.periods.filter(p => p.id !== periodId);
+      if (state.activePeriodId === periodId) state.activePeriodId = state.periods[state.periods.length - 1].id;
+      state.periods.forEach(p => { p.closed = p.id !== state.activePeriodId; });
+      persist();
+      render();
+    }
+
+    function renderPeriods() {
+      const perSel = document.getElementById('settings-period-select');
+      if (perSel) {
+        perSel.innerHTML = state.periods.map(per => `<option value="${per.id}">${escapeHtml(per.name)}</option>`).join('');
+        perSel.value = state.activePeriodId;
+      }
+      renderCarrySelectors();
+      document.getElementById('per-count').textContent = `${state.periods.length} dönem`;
+      document.getElementById('periods-list').innerHTML = state.periods.map((per, idx) => {
+        const isActive = per.id === state.activePeriodId;
+        const totalBal = per.accounts.reduce((s, a) => s + calcPeriodAccountBalance(per, a.id), 0);
+        return `<div class="row"><div class="row-main"><div>${idx + 1}. ${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${isActive ? 'Açık' : 'Kapalı'} • ${per.txs.length} işlem • Son Durum: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="movePeriod(${idx},-1)">↑</button><button class="mini-btn" onclick="movePeriod(${idx},1)">↓</button><button class="mini-btn" onclick="openEditPeriodModal('${per.id}')">Adını Düzenle</button><button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
+      }).join('');
     }
 
     function render() {
+      renderPeriodLabel();
       const p = getActivePeriod();
-      if (!p) return;
-
-      document.getElementById("headerMeta").textContent = "BANKA · " + p.name;
-      document.getElementById("activePeriodBadge").textContent = p.name;
-      document.getElementById("periodNameInput").value = p.name;
-
-      const pSel = document.getElementById("periodSelect");
-      pSel.innerHTML = state.periods.map(x => `<option value="${x.id}" ${x.id === p.id ? "selected" : ""}>${esc(x.name)}</option>`).join("");
-
-      const opts = (selected, emptyText) =>
-        `<option value="">${emptyText}</option>` +
-        state.periods.filter(x => x.id !== p.id)
-          .map(x => `<option value="${x.id}" ${x.id === selected ? "selected" : ""}>${esc(x.name)}</option>`).join("");
-
-      document.getElementById("afterPeriodSelect").innerHTML = opts(p.afterPeriodId, "Yok (İlk dönem)");
-      document.getElementById("sourcePeriodSelect").innerHTML = opts(p.sourceClosingPeriodId, "Referans seçme");
-
-      // Sol hesap grupları
-      const groups = ["NAKİT", "BANKA", "KREDİ KARTI"];
-      const accountsCol = document.getElementById("accountsCol");
-      accountsCol.innerHTML = groups.map(g => {
-        const items = p.accounts.filter(a => a.group === g);
-        const total = items.reduce((s, a) => s + Number(a.closingBalance || 0), 0);
-        return `
-          <div class="group-card">
-            <div class="group-head"><span>${g}</span><span>${fmt(total)} ₺</span></div>
-            ${items.length ? items.map(a => `
-              <div class="acc-row ${a.id === selectedAccId ? "active" : ""} ${a.active ? "" : "closed"}" onclick="selectedAccId='${a.id}'; render();">
-                <div>
-                  <div class="acc-name">${esc(a.name)}</div>
-                  <div class="acc-meta">
-                    <span>Başlangıç: ${fmt(a.openBalance)} ₺</span>
-                    <span>·</span>
-                    <span class="${a.active ? "badge-on" : "badge-off"}">${a.active ? "Açık" : "Kapalı"}</span>
-                  </div>
-                </div>
-                <div class="acc-bal ${Number(a.closingBalance) < 0 ? "neg" : ""}">${fmt(a.closingBalance)} ₺</div>
-              </div>
-            `).join("") : `<div class="acc-row muted">Bu grupta hesap yok</div>`}
-          </div>
-        `;
-      }).join("");
-
-      // İşlem hesap seçici
-      const txAcc = document.getElementById("txAccount");
-      txAcc.innerHTML = p.accounts.map(a => `<option value="${a.id}" ${a.id === selectedAccId ? "selected" : ""}>${esc(a.name)}</option>`).join("");
-
-      // Referans kur şeridi
-      const srcPeriod = getPeriod(p.sourceClosingPeriodId);
-      const totals = getSourceTotals(p.sourceClosingPeriodId);
-      document.getElementById("currencyRefStrip").innerHTML =
-        `<span class="muted">Referans (${srcPeriod ? esc(srcPeriod.name) : "Yok"}):</span>` +
-        CURRENCIES.map(c => `
-          <span class="ref-pill">
-            <strong>${c}</strong> ${fmt(totals[c])}
-            <button class="sm" onclick="applyRefCurrency('${c}')">Ekle</button>
-          </span>
-        `).join("");
-
-      // Referans harita
-      const refMap = {};
-      if (srcPeriod) {
-        srcPeriod.accounts.forEach(a => { refMap[a.name + "|" + a.currency] = Number(a.closingBalance || 0); });
-      }
-
-      // Dönem hesapları tablosu
-      const tbody = document.getElementById("periodAccountsBody");
-      tbody.innerHTML = p.accounts.map((a, idx) => {
-        const key = a.name + "|" + a.currency;
-        const hasRef = Object.prototype.hasOwnProperty.call(refMap, key);
-        const refVal = hasRef ? refMap[key] : null;
-        const diff = hasRef ? (Number(a.openBalance) - refVal) : 0;
-        return `
-          <tr>
-            <td><strong>${esc(a.name)}</strong></td>
-            <td>${a.currency}</td>
-            <td class="right">${hasRef ? fmt(refVal) : "<span class='muted'>—</span>"}</td>
-            <td class="right">
-              <input class="mini-num" type="number" step="0.01" value="${a.openBalance}"
-                onchange="updateAcc(${idx}, 'openBalance', Number(this.value))" />
-            </td>
-            <td class="right">
-              ${hasRef
-                ? `<input class="mini-num" type="number" step="0.01" value="${diff}" title="Ref sonuca eklenecek fark"
-                    onchange="updateAcc(${idx}, 'openBalance', ${refVal} + Number(this.value))" />`
-                : `<span class="muted">Ref yok</span>`}
-            </td>
-            <td class="right">
-              <input class="mini-num" type="number" step="0.01" value="${a.closingBalance}"
-                onchange="updateAcc(${idx}, 'closingBalance', Number(this.value))" />
-            </td>
-            <td>
-              <button class="sm ${a.active ? "badge-on" : "badge-off"}" onclick="toggleAcc(${idx})">
-                ${a.active ? "Açık" : "Kapalı"}
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join("");
+      const inc = p.txs.filter(t=>t.type==='INC'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
+      const exp = p.txs.filter(t=>t.type==='EXP'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
+      document.getElementById('sum-inc').textContent = fmt(inc);
+      document.getElementById('sum-exp').textContent = fmt(exp);
+      renderPeriodNet(inc, exp);
+      document.getElementById('accounts-list').innerHTML = ['NAKİT','BANKA','KREDİ KARTI'].map(g => {
+        const items = p.accounts.filter(a=>a.group===g);
+        if (!items.length) return '';
+        const total = items.reduce((s,a)=>s+calcAccountBalance(a.id),0);
+        return `<div class="section"><div class="group-hdr"><span>${g}</span><span>${fmt(total)}</span></div>` + items.map(a=>`<div class="row clickable" onclick="openAccountDetail('${a.id}')"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">Başlangıç: ${fmt(a.initialBalance)} • Hareketler ›</div></div><div class="amt">${fmt(calcAccountBalance(a.id))}</div></div>`).join('') + '</div>';
+      }).join('');
+      populateFilterSelects();
+      const activeFlt = hasActiveFilters();
+      document.getElementById('filter-badge').style.display = activeFlt ? 'inline-block' : 'none';
+      document.getElementById('btn-filter-toggle').classList.toggle('active', activeFlt);
+      document.getElementById('btn-filter-clear').style.display = activeFlt ? 'inline-block' : 'none';
+      const filtered = getFilteredTxs();
+      const sumBar = document.getElementById('filter-summary');
+      if (activeFlt) {
+        let fIn=0, fOut=0;
+        for (const t of filtered) {
+          if (t.isOpeningBalance) continue;
+          if (t.type==='INC') fIn+=t.amount;
+          else if (t.type==='EXP') fOut+=t.amount;
+          else if (t.type==='TRF' && filters.accountId!=='ALL') {
+            if (t.toId===filters.accountId) fIn+=t.amount;
+            if (t.fromId===filters.accountId) fOut+=t.amount;
+          }
+        }
+        document.getElementById('flt-sum-in').textContent = fmt(fIn);
+        document.getElementById('flt-sum-out').textContent = fmt(fOut);
+        sumBar.classList.add('open');
+      } else sumBar.classList.remove('open');
+      document.getElementById('all-tx-count').textContent = `${filtered.length} kayıt`;
+      document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t=>buildTxRowHtml(t)).join('') : '<div class="row"><div class="row-sub">Bu dönemde kayıt yok.</div></div>';
+      document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Sırala / Aktif Seç / Devret`;
+      document.getElementById('set-cat-sub').textContent = `${p.categories.length} kategori • Ekle / Çıkar`;
+      document.getElementById('set-acc-sub').textContent = `${p.accounts.length} hesap • Ekle / Düzenle / Kaldır`;
+      if (currentView==='account-detail' && activeAccountId) renderAccountDetail(activeAccountId);
+      if (currentView==='report') renderReport();
+      if (currentView==='settings-periods') renderPeriods();
+      if (currentView==='settings-categories') renderCategories();
+      if (currentView==='settings-accounts') renderManageAccounts();
     }
 
-    function updateAcc(idx, field, val) {
-      const p = getActivePeriod();
-      if (!p || !p.accounts[idx]) return;
-      p.accounts[idx][field] = val;
-      saveState();
-      render();
-    }
+    function openSettings(){ currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Ayarlar'; document.getElementById('hdr-sub').textContent='Dönem, Kategori, Hesap ve Veri'; ['nav-accounts','nav-tx','nav-report'].forEach(id=>document.getElementById(id).classList.remove('active')); pushNavTrap(); }
+    function openSettingsPeriods(){ currentView='settings-periods'; hideAllViews(); document.getElementById('view-settings-periods').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Dönem Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Dönem Paketleri'; renderPeriods(); pushNavTrap(); }
+    function openSettingsCategories(){ currentView='settings-categories'; hideAllViews(); document.getElementById('view-settings-categories').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Kategori Seç'; document.getElementById('hdr-sub').textContent='Ayarlar › Kategoriler'; renderCategories(); pushNavTrap(); }
+    function openSettingsAccounts(){ currentView='settings-accounts'; hideAllViews(); document.getElementById('view-settings-accounts').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Hesaplar'; renderManageAccounts(); pushNavTrap(); }
+    function openSettingsData(){ currentView='settings-data'; hideAllViews(); document.getElementById('view-settings-data').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Veri ve Yedekleme'; document.getElementById('hdr-sub').textContent='Ayarlar › Yedek, Bulut ve Sıfırlama'; pushNavTrap(); }
+    function goBack(){ if (currentView.startsWith('settings-')) openSettings(); else switchView('accounts'); }
+    function switchView(v){ currentView=v; if(v==='accounts') activeAccountId=null; hideAllViews(); document.getElementById('view-'+v).style.display='block'; document.getElementById('btn-back').style.display='none'; document.getElementById('hdr-title').textContent=v==='report'?'HARCAMA RAPORU':'AYLIK BÜTÇEMİZ'; document.getElementById('hdr-sub').textContent=v==='report'?'Kategori Bazlı Rapor':'Muhammed Fatih Aksoy • Dönem Paketli Defter'; document.getElementById('nav-accounts').classList.toggle('active',v==='accounts'); document.getElementById('nav-tx').classList.toggle('active',v==='tx'); document.getElementById('nav-report').classList.toggle('active',v==='report'); if(v==='report') renderReport(); }
 
-    function toggleAcc(idx) {
-      const p = getActivePeriod();
-      if (!p || !p.accounts[idx]) return;
-      p.accounts[idx].active = !p.accounts[idx].active;
-      saveState();
-      render();
-    }
+    function moveCategory(i,d){ const p=getActivePeriod(); const t=i+d; if(t<0||t>=p.categories.length)return; [p.categories[i],p.categories[t]]=[p.categories[t],p.categories[i]]; persist(); renderCategories(); }
+    function renderCategories(){ const p=getActivePeriod(); document.getElementById('cat-count').textContent=`${p.categories.length} kategori`; document.getElementById('cat-list').innerHTML=p.categories.map((c,i)=>`<div class="row"><div class="row-main">${escapeHtml(c)}</div><div class="row-actions"><button class="mini-btn" onclick="moveCategory(${i},-1)">↑</button><button class="mini-btn" onclick="moveCategory(${i},1)">↓</button><button class="mini-btn del" onclick="removeCategory(${i})">Sil</button></div></div>`).join(''); }
+    function addCategory(){ const p=getActivePeriod(); const el=document.getElementById('new-cat-input'); const v=el.value.trim(); if(!v)return; p.categories.push(v); el.value=''; persist(); render(); }
+    function removeCategory(i){ const p=getActivePeriod(); if(!confirm('Silinsin mi?'))return; p.categories.splice(i,1); persist(); render(); }
 
-    function fmt(n) {
-      return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function renderManageAccounts(){ const p=getActivePeriod(); document.getElementById('acc-manage-count').textContent=`${p.accounts.length} hesap`; document.getElementById('acc-manage-list').innerHTML=p.accounts.map(a=>`<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">${a.group}</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditAccModal('${a.id}')">Düzenle</button><button class="mini-btn del" onclick="removeAccount('${a.id}')">Kaldır</button></div></div>`).join(''); }
+    function addAccount(){ const p=getActivePeriod(); const n=document.getElementById('new-acc-name').value.trim(); if(!n)return; const initVal=parseFloat(document.getElementById('new-acc-init').value)||0; const accId=uid('acc'); p.accounts.push({id:accId,group:document.getElementById('new-acc-group').value,name:n,initialBalance:initVal}); if(initVal!==0) p.txs.push({id:'open_'+accId+'_'+Date.now(),seq:0,type:initVal>=0?'INC':'EXP',amount:Math.abs(initVal),fromId:accId,toId:accId,category:'NAKİT',note:'Başlangıç bakiyesi',isoDate:todayISO(),date:formatDateTR(todayISO()),isOpeningBalance:true}); document.getElementById('new-acc-name').value=''; document.getElementById('new-acc-init').value=''; persist(); render(); }
+    function openEditAccModal(id){ const p=getActivePeriod(); editingAccId=id; const a=p.accounts.find(x=>x.id===id); document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').value=a.group; document.getElementById('edit-acc-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function closeEditAccModal(){ document.getElementById('edit-acc-modal').classList.remove('open'); editingAccId=null; }
+    function saveEditAccount(){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===editingAccId); if(a){ a.name=document.getElementById('edit-acc-name-input').value.trim()||a.name; a.group=document.getElementById('edit-acc-group-input').value; persist(); } closeEditAccModal(); render(); }
+    function removeAccount(id){ const p=getActivePeriod(); if(!confirm('Hesap kaldırılsın mı?'))return; p.accounts=p.accounts.filter(a=>a.id!==id); persist(); render(); }
+
+    function openAccountDetail(id){ activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); pushNavTrap(); }
+    function renderAccountDetail(id){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • ${p.name}`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=p.txs.filter(t=>t.type==='TRF'?(t.fromId===id||t.toId===id):t.fromId===id); const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0); const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0); document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Bu hesapta hareket yok.</div></div>'; }
+
+    function openInitBalanceModal(id){ const p=getActivePeriod(); editingInitAccId=id; const a=p.accounts.find(x=>x.id===id); const existingOpen=p.txs.find(t=>t.isOpeningBalance&&t.fromId===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=formatDateTR(existingOpen?.isoDate||existingOpen?.date||todayISO()); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); if(existingOpen?.category&&p.categories.includes(existingOpen.category)) document.getElementById('init-cat-input').value=existingOpen.category; document.getElementById('init-note-input').value=existingOpen?.note||'Başlangıç bakiyesi'; document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function closeInitModal(){ document.getElementById('init-modal').classList.remove('open'); editingInitAccId=null; }
+    function saveInitBalance(){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===editingInitAccId); const val=parseFloat(document.getElementById('init-balance-input').value)||0; const rawDate=document.getElementById('init-date-input').value.trim(); const isoDate=normalizeISO(rawDate); if(!isoDate){ alert('Geçerli bir tarih girin (GG.AA.YYYY).'); return; } a.initialBalance=val; p.txs=p.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0) p.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:0,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value||'Başlangıç bakiyesi',isoDate,date:formatDateTR(isoDate),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
+
+    function populateSelects(){ const p=getActivePeriod(); const o=p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join(''); document.getElementById('tx-from').innerHTML=o; document.getElementById('tx-to').innerHTML=o; document.getElementById('tx-cat').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); }
+    function openTx(m,defFrom=null){ editingTxId=null; populateSelects(); setMode(m); document.getElementById('modal-title').textContent='Yeni İşlem'; document.getElementById('btn-modal-del').style.display='none'; document.getElementById('tx-date').value=formatDateTR(todayISO()); document.getElementById('tx-amount').value=''; document.getElementById('tx-note').value=''; if(defFrom) document.getElementById('tx-from').value=defFrom; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function editTx(id){ const p=getActivePeriod(); const t=p.txs.find(x=>x.id===id); if(!t)return; editingTxId=id; populateSelects(); setMode(t.type); document.getElementById('modal-title').textContent='İşlemi Düzenle'; document.getElementById('btn-modal-del').style.display='block'; document.getElementById('tx-date').value=formatDateTR(t.isoDate||t.date||todayISO()); document.getElementById('tx-amount').value=t.amount; document.getElementById('tx-from').value=t.fromId; if(t.toId) document.getElementById('tx-to').value=t.toId; if(t.category&&t.type!=='TRF') document.getElementById('tx-cat').value=t.category; document.getElementById('tx-note').value=t.note||''; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function closeModal(){ document.getElementById('modal').classList.remove('open'); editingTxId=null; }
+    function setMode(m){ mode=m; ['EXP','INC','TRF'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===m)); document.getElementById('wrap-to').style.display=m==='TRF'?'block':'none'; document.getElementById('wrap-cat').style.display=m==='TRF'?'none':'block'; }
+    function saveTx(){ const p=getActivePeriod(); const amount=parseFloat(document.getElementById('tx-amount').value); if(!amount||amount<=0)return; const rawDate=document.getElementById('tx-date').value.trim(); const isoDate=normalizeISO(rawDate); if(!isoDate){ alert('Geçerli bir tarih girin (GG.AA.YYYY).'); return; } const maxSeq=p.txs.reduce((m,x)=>Math.max(m,Number(x.seq||0)),0); const rec={type:mode,amount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':document.getElementById('tx-cat').value,note:document.getElementById('tx-note').value.trim(),isoDate,date:formatDateTR(isoDate)}; if(editingTxId){ const i=p.txs.findIndex(x=>x.id===editingTxId); if(i!==-1){ const prev=p.txs[i]; p.txs[i]={...prev,...rec}; if(prev.isOpeningBalance){ const acc=p.accounts.find(a=>a.id===prev.fromId); if(acc) acc.initialBalance=rec.type==='EXP'?-rec.amount:rec.amount; } } } else p.txs.push({id:uid('tx'),seq:maxSeq+1,...rec}); persist(); closeModal(); render(); }
+    function deleteTx(id){ const p=getActivePeriod(); const target=p.txs.find(x=>x.id===id); if(!target||!confirm('Silinsin mi?'))return; p.txs=p.txs.filter(x=>x.id!==id); if(target.isOpeningBalance){ const acc=p.accounts.find(a=>a.id===target.fromId); if(acc) acc.initialBalance=0; } persist(); render(); }
+    function deleteCurrentEditing(){ const id=editingTxId; closeModal(); deleteTx(id); }
+
+    function exportJSON(){ const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz-donemler.json'; a.click(); }
+    function triggerImportJSON(){ document.getElementById('import-json-input').click(); }
+    function handleImportJSON(ev){ const f=ev.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ const p=JSON.parse(String(r.result||'')); if(!Array.isArray(p.periods)&&(!Array.isArray(p.accounts)||!Array.isArray(p.txs))) return alert('Geçersiz JSON.'); if(!confirm('Mevcut verilerin üzerine yüklensin mi?'))return; state=normalizeState(p); persist(); render(); alert('Yüklendi.'); }catch{ alert('Okunamadı.'); } }; r.readAsText(f,'utf-8'); ev.target.value=''; }
+    function exportCSV(){ const p=getActivePeriod(); const rows=[['Donem','Tarih','Tur','Kaynak','Hedef','Kategori','Tutar','Aciklama']]; sortTxsDesc(p.txs).forEach(t=>rows.push([p.name,formatDateTR(t.isoDate||t.date),t.type,getAccName(t.fromId),t.type==='TRF'?getAccName(t.toId):'',t.category,t.amount,t.note||''])); const csv=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n'); const b=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz.csv'; a.click(); }
+    function resetDemo(){ const p=getActivePeriod(); if(!confirm(`"${p.name}" dönemindeki işlemler ve başlangıç bakiyeleri sıfırlansın mı?`))return; p.accounts=structuredClone(DEFAULT_ACCOUNTS); p.categories=[...DEFAULT_CATEGORIES]; p.txs=[]; persist(); switchView('accounts'); render(); }
+
+    function setSyncUI(st,txt){
+      const dot=document.getElementById('sync-dot');
+      if(dot) dot.className='sync-dot '+st;
+      const statusText=document.getElementById('sync-status-text');
+      if(statusText) statusText.textContent=txt;
+      const ok=Boolean(cloudSession?.access_token);
+      const authSettingsBtn=document.getElementById('btn-auth-settings');
+      if(authSettingsBtn) authSettingsBtn.style.display=ok?'none':'flex';
+      const lo=document.getElementById('btn-logout-settings');
+      if(lo) lo.style.display=ok?'flex':'none';
+      const ci=document.getElementById('cloud-account-info');
+      if(ci) ci.textContent=ok?`Bağlı hesap: ${cloudSession.user?.email||''}`:'Henüz bulut oturumu açık değil (Yerel mod).';
     }
-    function esc(s) {
-      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    function openAuthModal(){ document.getElementById('sb-email').value=cloudCfg.email||cloudSession?.user?.email||''; document.getElementById('sb-password').value=''; document.getElementById('auth-msg').textContent=''; document.getElementById('auth-note').textContent='Hem telefondan hem bilgisayardan aynı e-posta ve şifre ile giriş yapın.'; document.getElementById('auth-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function closeAuthModal(){ document.getElementById('auth-modal').classList.remove('open'); }
+    function continueOffline(){ localStorage.setItem(OFFLINE_OPT_KEY,'1'); closeAuthModal(); setSyncUI('offline','Yerel mod (Çevrimdışı)'); }
+    function getCloudHeaders(){ return {'Content-Type':'application/json','apikey':cloudCfg.key,'Authorization':`Bearer ${cloudSession.access_token}`}; }
+    async function refreshCloudSession() {
+      const rt = cloudSession?.refresh_token;
+      const url = (cloudCfg.url || DEFAULT_CLOUD_CFG.url || '').trim().replace(/\/+$/, '');
+      const key = (cloudCfg.key || DEFAULT_CLOUD_CFG.key || '').trim();
+      if (!rt || !url || !key) return false;
+      const r = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': key },
+        body: JSON.stringify({ refresh_token: rt })
+      });
+      if (!r.ok) return false;
+      const d = await r.json();
+      if (!d?.access_token) return false;
+      cloudSession = { ...cloudSession, ...d };
+      localStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify(cloudSession));
+      return true;
     }
-    function exportJSON() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "vakif-hesabim-donemler.json";
-      a.click();
+    async function cloudAuth(ep){
+      const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
+      const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
+      const email=document.getElementById('sb-email').value.trim();
+      const password=document.getElementById('sb-password').value;
+      if(!url||!key) throw new Error('Kodda DEFAULT_CLOUD_CFG ayarlanmamış.');
+      if(!email||!password) throw new Error('E-posta ve şifre girin.');
+      cloudCfg={url,key,email};
+      localStorage.setItem(CLOUD_CFG_KEY,JSON.stringify(cloudCfg));
+      const r=await fetch(`${url}/auth/v1/${ep}`,{method:'POST',headers:{'Content-Type':'application/json','apikey':key},body:JSON.stringify({email,password})});
+      const d=await r.json();
+      if(!r.ok) throw new Error(d.msg||d.error_description||d.message||'Giriş hatası');
+      return d;
     }
-    function importJSON(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        state = JSON.parse(reader.result);
-        saveState();
-        render();
-      };
-      reader.readAsText(file);
+    async function cloudSignIn(){ try{ const d=await cloudAuth('token?grant_type=password'); cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); localStorage.removeItem(OFFLINE_OPT_KEY); closeAuthModal(); await pullFromCloud(true); }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
+    async function cloudSignUp(){ try{ const d=await cloudAuth('signup'); if(d.access_token&&d.user){ cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); localStorage.removeItem(OFFLINE_OPT_KEY); await pushToCloud(); closeAuthModal(); setSyncUI('online',`Bulut: ${d.user.email}`); } else { document.getElementById('auth-msg').style.color='#8ef2e2'; document.getElementById('auth-msg').textContent='E-postanızı doğrulayıp Giriş Yapın.'; } }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
+    function cloudLogout(){ if(!confirm('Oturum kapatılsın mı?'))return; cloudSession=null; localStorage.removeItem(CLOUD_SESSION_KEY); setSyncUI('offline','Yerel mod (Çıkış yapıldı)'); openAuthModal(); }
+    async function pullFromCloud(pushIfEmpty=false, retried=false){
+      const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
+      const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
+      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id) return setSyncUI('offline','Yerel mod (Çevrimdışı)');
+      setSyncUI('syncing','Buluttan çekiliyor...');
+      try{
+        const r=await fetch(`${url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data`,{headers:getCloudHeaders()});
+        if(r.status===401&&!retried&&await refreshCloudSession()) return pullFromCloud(pushIfEmpty,true);
+        const rows=await r.json();
+        if(!r.ok) throw new Error(rows?.message||rows?.hint||`HTTP ${r.status}`);
+        if(Array.isArray(rows)&&rows[0]?.data){
+          state=normalizeState(rows[0].data);
+          localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+          render();
+        } else if(pushIfEmpty) await pushToCloud();
+        setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`);
+      }catch(e){ setSyncUI('offline',`Bulut hatası: ${e.message||'Erişilemedi'}`); }
     }
+    async function pushToCloud(retried=false){
+      const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
+      const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
+      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id) return;
+      setSyncUI('syncing','Buluta yazılıyor...');
+      try{
+        const r=await fetch(`${url}/rest/v1/user_budgets?on_conflict=user_id`,{
+          method:'POST',
+          headers:{...getCloudHeaders(),'Prefer':'resolution=merge-duplicates,return=minimal'},
+          body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:new Date().toISOString()})
+        });
+        if(r.status===401&&!retried&&await refreshCloudSession()) return pushToCloud(true);
+        if(!r.ok){ const err=await r.json().catch(()=>({})); throw new Error(err?.message||`HTTP ${r.status}`); }
+        setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`);
+      }catch(e){ setSyncUI('offline',`Senkron hatası: ${e.message||'Yazılamadı'}`); }
+    }
+    async function migrateLocalToCloud(){ if(!cloudSession?.access_token) return openAuthModal(); await pushToCloud(); alert('Yerel veriler buluta aktarıldı.'); }
+    async function syncNow(){ if(!cloudSession?.access_token) return openAuthModal(); await pullFromCloud(false); }
+
+    try{ const m=new Blob([JSON.stringify({name:'Aylık Bütçemiz',short_name:'Bütçemiz',start_url:'.',display:'standalone',background_color:'#08232d',theme_color:'#08232d'})],{type:'application/manifest+json'}); document.getElementById('pwa-manifest-link').href=URL.createObjectURL(m); }catch{}
 
     render();
+    if(cloudSession?.access_token){
+      pullFromCloud(false);
+    } else {
+      setSyncUI('offline','Oturum bekleniyor');
+      if(localStorage.getItem(OFFLINE_OPT_KEY) !== '1'){
+        openAuthModal();
+      }
+    }
   </script>
 </body>
 </html>
