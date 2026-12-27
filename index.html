@@ -19,6 +19,7 @@
       --accent: #25a18e;
       --green: #38b778;
       --red: #d94b4b;
+      --amber: #e0a938;
       --border: rgba(255,255,255,0.08);
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -86,7 +87,7 @@
       margin-right: 6px;
     }
     .sync-dot.online { background: var(--green); }
-    .sync-dot.syncing { background: #e0a938; }
+    .sync-dot.syncing { background: var(--amber); }
     .sync-dot.offline { background: var(--red); }
     .auth-overlay {
       position: fixed;
@@ -135,6 +136,21 @@
     .bar-box { background: var(--panel-2); border-radius: 10px; padding: 10px; }
     .bar-box.inc .val { color: var(--green); font-size: 19px; font-weight: 700; }
     .bar-box.exp .val { color: var(--red); font-size: 19px; font-weight: 700; }
+    .net-box {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .net-box .val.pos { color: var(--green); }
+    .net-box .val.neg { color: var(--red); }
+    .net-box .val.neu { color: var(--muted); }
     .section {
       background: var(--panel);
       margin: 0 14px 12px;
@@ -217,6 +233,22 @@
       padding: 13px 14px;
       border-top: 1px solid var(--border);
       gap: 10px;
+    }
+    .row.future-tx {
+      background: rgba(224, 169, 56, 0.14);
+      border-left: 3px solid var(--amber);
+      padding-left: 11px;
+    }
+    .future-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(224, 169, 56, 0.24);
+      color: #f6cb68;
+      vertical-align: middle;
     }
     .row.clickable { cursor: pointer; }
     .row.clickable:active { background: rgba(255,255,255,0.05); }
@@ -383,6 +415,10 @@
       <div class="bars">
         <div class="bar-box inc"><div class="sub">GELİR</div><div class="val" id="sum-inc">0,00 ₺</div></div>
         <div class="bar-box exp"><div class="sub">GİDER</div><div class="val" id="sum-exp">0,00 ₺</div></div>
+      </div>
+      <div class="net-box" id="sum-net-box">
+        <span class="sub" style="margin:0;">SON DURUM</span>
+        <span class="val neu" id="sum-net">0,00 ₺</span>
       </div>
     </div>
     <div id="accounts-list"></div>
@@ -640,9 +676,26 @@
 
     const uid = (p='tx') => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
     const todayISO = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+    const normalizeISO = s => {
+      if (!s) return '';
+      const str = String(s).trim();
+      const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+      const tr = str.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+      if (tr) return `${tr[3]}-${tr[2].padStart(2,'0')}-${tr[1].padStart(2,'0')}`;
+      return '';
+    };
+    const isFutureISO = s => {
+      const iso = normalizeISO(s);
+      return iso !== '' && iso > todayISO();
+    };
     const formatDateTR = s => (/^\d{4}-\d{2}-\d{2}$/.test(s||'')) ? s.split('-').reverse().join('.') : (s||'');
     const fmt = n => Number(n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₺';
-    const escapeHtml = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const fmtSigned = n => {
+      const num = Number(n||0);
+      return (num > 0 ? '+' : '') + fmt(num);
+    };
+    const escapeHtml = s => String(s??'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
 
     function loadState() {
       try {
@@ -741,10 +794,22 @@
       if (t.type==='INC') { color='var(--green)'; prefix='+'; sub=getAccName(t.fromId); }
       else if (t.type==='EXP') { color='var(--red)'; prefix='-'; sub=getAccName(t.fromId); }
       else if (focusAcc) { color = t.fromId===focusAcc ? 'var(--red)' : 'var(--green)'; prefix = t.fromId===focusAcc ? '-' : '+'; }
-      return `<div class="row"><div class="row-main"><div>${escapeHtml(t.category)}${t.note?' • '+escapeHtml(t.note):''}</div>
-        <div class="row-sub">${escapeHtml(sub)} • ${formatDateTR(t.isoDate||t.date)}</div>
+      const rawDate = t.isoDate || t.date;
+      const future = isFutureISO(rawDate);
+      const rowCls = future ? 'row future-tx' : 'row';
+      const badge = future ? '<span class="future-tag">İLERİ TARİH</span>' : '';
+      return `<div class="${rowCls}"><div class="row-main"><div>${escapeHtml(t.category)}${t.note?' • '+escapeHtml(t.note):''}${badge}</div>
+        <div class="row-sub">${escapeHtml(sub)} • ${formatDateTR(rawDate)}</div>
         <div class="tx-actions"><button class="mini-btn" onclick="editTx('${t.id}')">Düzenle</button><button class="mini-btn del" onclick="deleteTx('${t.id}')">Sil</button></div></div>
         <div class="amt" style="color:${color}">${prefix} ${fmt(t.amount)}</div></div>`;
+    }
+
+    function renderPeriodNet(inc, exp) {
+      const net = (Number(inc) || 0) - (Number(exp) || 0);
+      const netEl = document.getElementById('sum-net');
+      if (!netEl) return;
+      netEl.textContent = fmtSigned(net);
+      netEl.className = 'val ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : 'neu');
     }
 
     function render() {
@@ -752,6 +817,7 @@
       const exp = state.txs.filter(t=>t.type==='EXP'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
       document.getElementById('sum-inc').textContent = fmt(inc);
       document.getElementById('sum-exp').textContent = fmt(exp);
+      renderPeriodNet(inc, exp);
 
       document.getElementById('accounts-list').innerHTML = ['NAKİT','BANKA','KREDİ KARTI'].map(g => {
         const items = state.accounts.filter(a=>a.group===g);
@@ -855,7 +921,7 @@
     function removeAccount(id){ if(!confirm('Hesap kaldırılsın mı?'))return; state.accounts=state.accounts.filter(a=>a.id!==id); persist(); render(); }
 
     function openAccountDetail(id){ activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); pushNavTrap(); }
-    function renderAccountDetail(id){ const a=state.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • Hesap Detayı`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=state.txs.filter(t=>t.fromId===id||t.toId===id); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Hareket yok.</div></div>'; }
+    function renderAccountDetail(id){ const a=state.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • Hesap Detayı`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=state.txs.filter(t=>t.fromId===id||t.toId===id); const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0); const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0); document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Hareket yok.</div></div>'; }
 
     function openInitBalanceModal(id){ editingInitAccId=id; const a=state.accounts.find(x=>x.id===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=todayISO(); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=state.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeInitModal(){ document.getElementById('init-modal').classList.remove('open'); editingInitAccId=null; }
