@@ -18,13 +18,18 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 88px; }
     header { padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 10; }
-    .hdr-left { display: flex; align-items: center; gap: 10px; }
-    .hdr-right { display: flex; align-items: center; gap: 8px; }
+    .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .hdr-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .icon-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; }
     .back-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 6px 10px; font-size: 14px; cursor: pointer; }
-    .title { font-weight: 700; letter-spacing: 0.4px; }
-    .sub { font-size: 12px; color: var(--muted); }
+    .title { font-weight: 700; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sync-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 14px 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; font-size: 12px; }
+    .period-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 14px 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; font-size: 12px; }
+    .period-select { width: auto; flex: 1; margin: 0; padding: 7px 10px; font-size: 13px; font-weight: 600; border-radius: 8px; }
+    .period-badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .period-badge.open { background: rgba(56,183,120,0.18); color: #8ef2c8; border: 1px solid rgba(56,183,120,0.35); }
+    .period-badge.closed { background: rgba(224,169,56,0.2); color: #f6cb68; border: 1px solid rgba(224,169,56,0.4); }
     .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; }
     .sync-dot.online { background: var(--green); }
     .sync-dot.syncing { background: var(--amber); }
@@ -86,7 +91,7 @@
     .cat-add-bar { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--panel); margin: 14px; border-radius: 14px; border: 1px solid var(--border); }
     .cat-add-bar input, .cat-add-bar button { width: 100%; margin-bottom: 0; }
     .acc-add-box { background: var(--panel); margin: 14px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); }
-    .data-action-btn { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .data-action-btn { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; text-align: left; }
     .data-action-btn:last-child { margin-bottom: 0; }
     .data-action-btn.danger { background: rgba(217,75,75,0.16); border-color: rgba(217,75,75,0.45); color: #ff9c9c; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: flex-end; z-index: 50; }
@@ -114,9 +119,9 @@
   <header>
     <div class="hdr-left">
       <button id="btn-back" class="back-btn" style="display:none;" onclick="goBack()">← Geri</button>
-      <div>
+      <div style="min-width:0;">
         <div class="title" id="hdr-title">AYLIK BÜTÇEMİZ</div>
-        <div class="sub" id="hdr-sub">Muhammed Fatih Aksoy • Hibrit Bulut Defter</div>
+        <div class="sub" id="hdr-sub">Muhammed Fatih Aksoy • Dönem Paketli Defter</div>
       </div>
     </div>
     <div class="hdr-right">
@@ -136,9 +141,15 @@
     </div>
   </div>
 
+  <div class="period-bar" id="period-bar">
+    <span style="color:var(--muted);white-space:nowrap;">Dönem:</span>
+    <select class="period-select" id="period-select" onchange="switchPeriod(this.value)"></select>
+    <span class="period-badge open" id="period-badge">AÇIK</span>
+  </div>
+
   <div id="view-accounts">
     <div class="period-card">
-      <div class="sub">15 Ara 2026 – 14 Oca 2027</div>
+      <div class="sub" id="period-card-label">Aktif Dönem Özeti</div>
       <div class="bars">
         <div class="bar-box inc"><div class="sub">GELİR</div><div class="val" id="sum-inc">0,00 ₺</div></div>
         <div class="bar-box exp"><div class="sub">GİDER</div><div class="val" id="sum-exp">0,00 ₺</div></div>
@@ -207,22 +218,22 @@
       </div>
     </div>
     <div class="section">
-      <div class="group-hdr"><span>TÜM İŞLEMLER</span><span id="all-tx-count">0 kayıt</span></div>
+      <div class="group-hdr"><span>DÖNEM İŞLEMLERİ</span><span id="all-tx-count">0 kayıt</span></div>
       <div id="tx-list"></div>
     </div>
   </div>
 
   <div id="view-report" style="display:none;">
     <div class="period-card">
-      <div class="sub">KATEGORİK RAPOR</div>
+      <div class="sub" id="rpt-period-label">KATEGORİK RAPOR</div>
       <div class="rpt-tabs">
         <button class="rpt-tab inc" id="rpt-tab-INC" onclick="setReportMode('INC')">Gelir</button>
         <button class="rpt-tab exp active" id="rpt-tab-EXP" onclick="setReportMode('EXP')">Gider</button>
         <button class="rpt-tab both" id="rpt-tab-BOTH" onclick="setReportMode('BOTH')">Gelir ve Gider</button>
       </div>
       <div class="filter-grid-2" style="margin-top:10px;text-align:left;">
-        <div><label class="fld">Başlangıç</label><input id="rpt-from" type="date" onchange="renderReport()" /></div>
-        <div><label class="fld">Bitiş</label><input id="rpt-to" type="date" onchange="renderReport()" /></div>
+        <div><label class="fld">Başlangıç (Opsiyonel)</label><input id="rpt-from" type="date" onchange="renderReport()" /></div>
+        <div><label class="fld">Bitiş (Opsiyonel)</label><input id="rpt-to" type="date" onchange="renderReport()" /></div>
       </div>
       <div class="bars">
         <div class="bar-box" id="rpt-sum-box"><div class="sub" id="rpt-sum-label">TOPLAM GİDER</div><div class="val" id="rpt-total-val" style="color:var(--red);font-size:19px;font-weight:700;">0,00 ₺</div></div>
@@ -237,6 +248,10 @@
 
   <div id="view-settings" style="display:none;">
     <div class="settings-card-box">
+      <div class="settings-menu-item" onclick="openSettingsPeriods()">
+        <div><div class="settings-menu-title">Dönem Yönetimi (Ekstre Paketleri)</div><div class="row-sub" id="set-per-sub">Dönemi kapat, devret, geçmiş dönemi aç veya devri yansıt</div></div>
+        <span style="color:var(--muted);font-size:20px;">›</span>
+      </div>
       <div class="settings-menu-item" onclick="openSettingsCategories()">
         <div><div class="settings-menu-title">Kategori Seç</div><div class="row-sub" id="set-cat-sub">Kategorileri görüntüle, ekle veya çıkar</div></div>
         <span style="color:var(--muted);font-size:20px;">›</span>
@@ -249,6 +264,22 @@
         <div><div class="settings-menu-title">Veri ve Yedekleme</div><div class="row-sub">JSON yedek, içe aktar, bulut hesabı ve sıfırla</div></div>
         <span style="color:var(--muted);font-size:20px;">›</span>
       </div>
+    </div>
+  </div>
+
+  <div id="view-settings-periods" style="display:none;">
+    <div class="acc-add-box">
+      <div class="modal-title" style="margin-bottom:6px;">Yeni Dönem Aç ve Bakiyeleri Devret</div>
+      <div class="cfg-note">Mevcut dönemi paket olarak kapatır (kayıtları saklar), tüm hesapların o anki kapanış bakiyesini yeni dönemin başlangıç bakiyesi yapar ve yeni dönemi sıfır işlemle açar.</div>
+      <label class="fld">Yeni Dönem Adı</label>
+      <input id="new-period-name" type="text" placeholder="Örn: Ocak 2027 Ekstre" />
+      <label class="fld">Kapanış Tarihi</label>
+      <input id="new-period-date" type="date" />
+      <button class="action save" style="margin-bottom:0;" onclick="closeAndRollPeriod()">Dönemi Kapat ve Yeni Döneme Devret</button>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span>DÖNEM PAKETLERİ</span><span id="per-count">0 dönem</span></div>
+      <div id="periods-list"></div>
     </div>
   </div>
 
@@ -280,11 +311,11 @@
 
   <div id="view-settings-data" style="display:none;">
     <div class="acc-add-box">
-      <button class="data-action-btn" onclick="exportJSON()"><span>JSON Yedek</span><span class="row-sub">Tüm verileri .json olarak indir</span></button>
+      <button class="data-action-btn" onclick="exportJSON()"><span>JSON Yedek</span><span class="row-sub">Tüm dönemleri .json olarak indir</span></button>
       <button class="data-action-btn" onclick="triggerImportJSON()"><span>JSON İçe Aktar</span><span class="row-sub">Yedek .json dosyasını yükle</span></button>
       <input id="import-json-input" type="file" accept="application/json,.json" style="display:none;" onchange="handleImportJSON(event)" />
-      <button class="data-action-btn" onclick="exportCSV()"><span>CSV Aktar</span><span class="row-sub">İşlemleri tablo (.csv) olarak indir</span></button>
-      <button class="data-action-btn danger" onclick="resetDemo()"><span>Sıfırla</span><span style="font-size:12px;">Başlangıç bakiyeleri ve işlemleri sil</span></button>
+      <button class="data-action-btn" onclick="exportCSV()"><span>CSV Aktar</span><span class="row-sub">Aktif dönem işlemlerini .csv indir</span></button>
+      <button class="data-action-btn danger" onclick="resetDemo()"><span>Aktif Dönemi Sıfırla</span><span style="font-size:12px;">Seçili dönemi temizle</span></button>
     </div>
     <div class="acc-add-box" style="margin-top:0;">
       <div class="modal-title" style="margin-bottom:6px;">Bulut Hesabı ve Senkronizasyon</div>
@@ -369,22 +400,70 @@
       key: 'sb_publishable_ISjG1H108kJ7be11roDbcQ_nw5x6CdP'
     };
 
-    const DEFAULT_STATE = {
-      accounts: [
-        { id: 'cash', group: 'NAKİT', name: 'Nakit Hesabım', initialBalance: 0.00 },
-        { id: 'isbank', group: 'BANKA', name: 'İş Bankası Hesabım', initialBalance: 0.00 },
-        { id: 'kuveytturk', group: 'BANKA', name: 'KuveytTürk Hesabım', initialBalance: 0.00 },
-        { id: 'vakif', group: 'BANKA', name: 'Vakıf Hesabım', initialBalance: 0.00 },
-        { id: 'kk', group: 'KREDİ KARTI', name: 'Kredi Kartı', initialBalance: 0.00 }
-      ],
-      categories: [
-        'MAAŞ','NAKİT','YATIRIM','MUTFAK GİDERLERİ','EV HARCAMALARI','ARAÇ YAKIT','ARAÇ GİDERLERİ',
-        'GİYİM','EĞLENCE','EĞİTİM HARCAMALARI','SAĞLIK HARCAMALARI','DİĞER HARCAMALAR','ELEKTRİK',
-        'SU','İNTERNET','DOĞALGAZ','TELEFON FATİH','TELEFON MERYEM','KİRA','KREDİ KARTI ÖDEMESİ',
-        'BORÇ ALACAK VERECEK','TRANSFER'
-      ],
-      txs: []
-    };
+    const DEFAULT_ACCOUNTS = [
+      { id: 'cash', group: 'NAKİT', name: 'Nakit Hesabım', initialBalance: 0.00 },
+      { id: 'isbank', group: 'BANKA', name: 'İş Bankası Hesabım', initialBalance: 0.00 },
+      { id: 'kuveytturk', group: 'BANKA', name: 'KuveytTürk Hesabım', initialBalance: 0.00 },
+      { id: 'vakif', group: 'BANKA', name: 'Vakıf Hesabım', initialBalance: 0.00 },
+      { id: 'kk', group: 'KREDİ KARTI', name: 'Kredi Kartı', initialBalance: 0.00 }
+    ];
+
+    const DEFAULT_CATEGORIES = [
+      'MAAŞ','NAKİT','YATIRIM','MUTFAK GİDERLERİ','EV HARCAMALARI','ARAÇ YAKIT','ARAÇ GİDERLERİ',
+      'GİYİM','EĞLENCE','EĞİTİM HARCAMALARI','SAĞLIK HARCAMALARI','DİĞER HARCAMALAR','ELEKTRİK',
+      'SU','İNTERNET','DOĞALGAZ','TELEFON FATİH','TELEFON MERYEM','KİRA','KREDİ KARTI ÖDEMESİ',
+      'BORÇ ALACAK VERECEK','TRANSFER'
+    ];
+
+    function makeDefaultState() {
+      const pId = 'p_' + Date.now();
+      return {
+        activePeriodId: pId,
+        periods: [
+          {
+            id: pId,
+            name: 'Aralık 2026 Ekstre',
+            closed: false,
+            closedAt: '',
+            accounts: structuredClone(DEFAULT_ACCOUNTS),
+            categories: [...DEFAULT_CATEGORIES],
+            txs: []
+          }
+        ]
+      };
+    }
+
+    function normalizeState(rawObj) {
+      if (!rawObj || typeof rawObj !== 'object') return makeDefaultState();
+      if (Array.isArray(rawObj.periods) && rawObj.periods.length) {
+        const periods = rawObj.periods.map((p, idx) => ({
+          id: p.id || `p_${idx}_${Date.now()}`,
+          name: p.name || `Dönem ${idx + 1}`,
+          closed: Boolean(p.closed),
+          closedAt: p.closedAt || '',
+          accounts: Array.isArray(p.accounts) && p.accounts.length ? p.accounts : structuredClone(DEFAULT_ACCOUNTS),
+          categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
+          txs: Array.isArray(p.txs) ? p.txs : []
+        }));
+        const activePeriodId = periods.some(p => p.id === rawObj.activePeriodId) ? rawObj.activePeriodId : periods[periods.length - 1].id;
+        return { activePeriodId, periods };
+      }
+      const pId = 'p_legacy_' + Date.now();
+      return {
+        activePeriodId: pId,
+        periods: [
+          {
+            id: pId,
+            name: 'Mevcut Dönem',
+            closed: false,
+            closedAt: '',
+            accounts: Array.isArray(rawObj.accounts) && rawObj.accounts.length ? rawObj.accounts : structuredClone(DEFAULT_ACCOUNTS),
+            categories: Array.isArray(rawObj.categories) && rawObj.categories.length ? rawObj.categories : [...DEFAULT_CATEGORIES],
+            txs: Array.isArray(rawObj.txs) ? rawObj.txs : []
+          }
+        ]
+      };
+    }
 
     let state = loadState();
     let mode = 'EXP', reportMode = 'EXP', currentView = 'accounts', activeAccountId = null;
@@ -399,6 +478,11 @@
     let cloudSession = JSON.parse(localStorage.getItem(CLOUD_SESSION_KEY) || 'null');
     let cloudSyncTimer = null;
     let historyReady = false;
+
+    function getActivePeriod() {
+      state = normalizeState(state);
+      return state.periods.find(p => p.id === state.activePeriodId) || state.periods[0];
+    }
 
     function pushNavTrap() { try { history.pushState({ appGuard: true, view: currentView }, '', location.href); historyReady = true; } catch {} }
     function closeTopModal() {
@@ -445,44 +529,48 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
-        const p = JSON.parse(raw);
-        p.accounts = Array.isArray(p.accounts) && p.accounts.length ? p.accounts : structuredClone(DEFAULT_STATE.accounts);
-        p.categories = Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_STATE.categories];
-        p.txs = Array.isArray(p.txs) ? p.txs : [];
-        return p;
-      } catch { return structuredClone(DEFAULT_STATE); }
+        if (!raw) return makeDefaultState();
+        return normalizeState(JSON.parse(raw));
+      } catch { return makeDefaultState(); }
     }
     function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); clearTimeout(cloudSyncTimer); cloudSyncTimer = setTimeout(pushToCloud, 450); }
-    function getAccName(id) { return (state.accounts.find(x => x.id === id) || {}).name || '(Silinmiş Hesap)'; }
-    function calcAccountBalance(accId) {
-      let bal = 0;
-      for (const t of state.txs) {
-        if (t.type === 'INC' && t.fromId === accId) bal += t.amount;
-        else if (t.type === 'EXP' && t.fromId === accId) bal -= t.amount;
+    function getAccName(id) { const p = getActivePeriod(); return (p.accounts.find(x => x.id === id) || {}).name || '(Silinmiş Hesap)'; }
+
+    function calcPeriodAccountBalance(period, accId) {
+      const acc = period.accounts.find(a => a.id === accId);
+      const hasOpeningTx = period.txs.some(t => t.isOpeningBalance && t.fromId === accId);
+      let bal = hasOpeningTx ? 0 : Number(acc?.initialBalance || 0);
+      for (const t of period.txs) {
+        if (t.type === 'INC' && t.fromId === accId) bal += Number(t.amount || 0);
+        else if (t.type === 'EXP' && t.fromId === accId) bal -= Number(t.amount || 0);
         else if (t.type === 'TRF' && t.fromId !== t.toId) {
-          if (t.fromId === accId) bal -= t.amount;
-          if (t.toId === accId) bal += t.amount;
+          if (t.fromId === accId) bal -= Number(t.amount || 0);
+          if (t.toId === accId) bal += Number(t.amount || 0);
         }
       }
       return bal;
     }
-    function hideAllViews() { ['view-accounts','view-tx','view-report','view-account-detail','view-settings','view-settings-categories','view-settings-accounts','view-settings-data'].forEach(id => document.getElementById(id).style.display = 'none'); }
+    function calcAccountBalance(accId) { return calcPeriodAccountBalance(getActivePeriod(), accId); }
+
+    function hideAllViews() { ['view-accounts','view-tx','view-report','view-account-detail','view-settings','view-settings-periods','view-settings-categories','view-settings-accounts','view-settings-data'].forEach(id => document.getElementById(id).style.display = 'none'); }
     function sortTxsDesc(arr) { return arr.slice().sort((a,b) => (b.isoDate||'').localeCompare(a.isoDate||'') || ((b.seq||0)-(a.seq||0))); }
     function hasActiveFilters() { return Boolean(filters.dateFrom || filters.dateTo || filters.category!=='ALL' || filters.accountId!=='ALL' || filters.flow!=='ALL'); }
+
     function populateFilterSelects() {
+      const p = getActivePeriod();
       const catSel = document.getElementById('flt-category'), accSel = document.getElementById('flt-account');
-      const allCats = Array.from(new Set([...state.categories, ...state.txs.map(t=>t.category).filter(Boolean)]));
+      const allCats = Array.from(new Set([...p.categories, ...p.txs.map(t=>t.category).filter(Boolean)]));
       catSel.innerHTML = '<option value="ALL">Tüm Kategoriler</option>' + allCats.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       catSel.value = allCats.includes(filters.category) ? filters.category : 'ALL';
-      accSel.innerHTML = '<option value="ALL">Tüm Hesaplar</option>' + state.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
-      accSel.value = state.accounts.some(a=>a.id===filters.accountId) ? filters.accountId : 'ALL';
+      accSel.innerHTML = '<option value="ALL">Tüm Hesaplar</option>' + p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
+      accSel.value = p.accounts.some(a=>a.id===filters.accountId) ? filters.accountId : 'ALL';
     }
     function toggleFilterPanel() { const open = document.getElementById('filter-panel').classList.toggle('open'); document.getElementById('btn-filter-toggle').querySelector('span').textContent = open ? '▲ Filtrele' : '▼ Filtrele'; }
     function applyFilters() { filters = { dateFrom: document.getElementById('flt-date-from').value, dateTo: document.getElementById('flt-date-to').value, category: document.getElementById('flt-category').value, accountId: document.getElementById('flt-account').value, flow: document.getElementById('flt-flow').value }; render(); }
     function clearFilters() { filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' }; ['flt-date-from','flt-date-to'].forEach(id=>document.getElementById(id).value=''); document.getElementById('flt-flow').value='ALL'; render(); }
     function getFilteredTxs() {
-      return sortTxsDesc(state.txs).filter(t => {
+      const p = getActivePeriod();
+      return sortTxsDesc(p.txs).filter(t => {
         const d = t.isoDate || normalizeISO(t.date) || '';
         if (filters.dateFrom && d && d < filters.dateFrom) return false;
         if (filters.dateTo && d && d > filters.dateTo) return false;
@@ -519,9 +607,11 @@
       renderReport();
     }
     function renderReport() {
+      const p = getActivePeriod();
+      document.getElementById('rpt-period-label').textContent = `${p.name.toUpperCase()} • KATEGORİK RAPOR`;
       const from = document.getElementById('rpt-from')?.value || '';
       const to = document.getElementById('rpt-to')?.value || '';
-      const txs = state.txs.filter(t => {
+      const txs = p.txs.filter(t => {
         if (t.isOpeningBalance) return false;
         if (reportMode === 'INC' && t.type !== 'INC') return false;
         if (reportMode === 'EXP' && t.type !== 'EXP') return false;
@@ -571,7 +661,7 @@
       document.getElementById('rpt-tx-count').textContent = `${txs.length} kayıt`;
       const listEl = document.getElementById('report-list');
       if (!rows.length) {
-        listEl.innerHTML = '<div class="row"><div class="row-sub">Seçili aralıkta kayıt yok.</div></div>';
+        listEl.innerHTML = '<div class="row"><div class="row-sub">Bu dönemde kayıt yok.</div></div>';
         return;
       }
       const maxVal = Math.max(...rows.map(r => reportMode === 'INC' ? r.inc : reportMode === 'BOTH' ? Math.max(r.inc, r.exp) : r.exp), 1);
@@ -599,14 +689,148 @@
       switchView('tx');
       render();
     }
+
+    function renderPeriodBar() {
+      const p = getActivePeriod();
+      const sel = document.getElementById('period-select');
+      sel.innerHTML = state.periods.slice().reverse().map(per => `<option value="${per.id}">${escapeHtml(per.name)}${per.closed ? ' (Kapalı)' : ''}</option>`).join('');
+      sel.value = p.id;
+      const badge = document.getElementById('period-badge');
+      badge.textContent = p.closed ? 'KAPALI' : 'AÇIK';
+      badge.className = 'period-badge ' + (p.closed ? 'closed' : 'open');
+      document.getElementById('period-card-label').textContent = `${p.name}${p.closed && p.closedAt ? ' • Kapanış: ' + formatDateTR(p.closedAt) : ''}`;
+    }
+
+    function switchPeriod(periodId) {
+      if (!state.periods.some(p => p.id === periodId)) return;
+      state.activePeriodId = periodId;
+      activeAccountId = null;
+      filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' };
+      persist();
+      render();
+    }
+
+    function propagateCarryForward(fromPeriodId) {
+      const idx = state.periods.findIndex(p => p.id === fromPeriodId);
+      if (idx === -1 || idx >= state.periods.length - 1) return alert('Sonraki dönem bulunamadı.');
+      const src = state.periods[idx];
+      const dst = state.periods[idx + 1];
+      if (!confirm(`"${src.name}" kapanış bakiyeleri "${dst.name}" başlangıç bakiyelerine eşitlensin mi?`)) return;
+      for (const acc of dst.accounts) {
+        const closing = calcPeriodAccountBalance(src, acc.id);
+        acc.initialBalance = closing;
+        dst.txs = dst.txs.filter(t => !(t.isOpeningBalance && t.fromId === acc.id));
+        if (closing !== 0) {
+          dst.txs.push({
+            id: 'open_' + acc.id + '_' + dst.id,
+            seq: 0,
+            type: closing >= 0 ? 'INC' : 'EXP',
+            amount: Math.abs(closing),
+            fromId: acc.id,
+            toId: acc.id,
+            category: 'NAKİT',
+            note: `${src.name} devir`,
+            isoDate: src.closedAt || todayISO(),
+            date: formatDateTR(src.closedAt || todayISO()),
+            isOpeningBalance: true
+          });
+        }
+      }
+      persist();
+      render();
+      alert('Devir zinciri güncellendi.');
+    }
+
+    function closeAndRollPeriod() {
+      const cur = getActivePeriod();
+      const nameInput = document.getElementById('new-period-name');
+      const dateInput = document.getElementById('new-period-date');
+      const nextName = (nameInput.value || '').trim() || `Dönem ${state.periods.length + 1}`;
+      const closeDate = dateInput.value || todayISO();
+      if (!confirm(`"${cur.name}" kapatılıp bakiyeler "${nextName}" dönemine devredilsin mi?`)) return;
+
+      cur.closed = true;
+      cur.closedAt = closeDate;
+
+      const nextId = 'p_' + Date.now();
+      const nextAccounts = cur.accounts.map(a => ({ ...a, initialBalance: calcPeriodAccountBalance(cur, a.id) }));
+      const nextTxs = [];
+      for (const a of nextAccounts) {
+        if (a.initialBalance !== 0) {
+          nextTxs.push({
+            id: 'open_' + a.id + '_' + nextId,
+            seq: 0,
+            type: a.initialBalance >= 0 ? 'INC' : 'EXP',
+            amount: Math.abs(a.initialBalance),
+            fromId: a.id,
+            toId: a.id,
+            category: 'NAKİT',
+            note: `${cur.name} devir`,
+            isoDate: closeDate,
+            date: formatDateTR(closeDate),
+            isOpeningBalance: true
+          });
+        }
+      }
+
+      state.periods.push({
+        id: nextId,
+        name: nextName,
+        closed: false,
+        closedAt: '',
+        accounts: nextAccounts,
+        categories: [...cur.categories],
+        txs: nextTxs
+      });
+      state.activePeriodId = nextId;
+      nameInput.value = '';
+      persist();
+      switchView('accounts');
+      render();
+      alert(`"${nextName}" açıldı ve devir tamamlandı.`);
+    }
+
+    function togglePeriodClosed(periodId) {
+      const per = state.periods.find(p => p.id === periodId);
+      if (!per) return;
+      per.closed = !per.closed;
+      if (!per.closed) per.closedAt = '';
+      persist();
+      renderPeriods();
+      renderPeriodBar();
+    }
+
+    function deletePeriod(periodId) {
+      if (state.periods.length <= 1) return alert('En az bir dönem kalmalıdır.');
+      const per = state.periods.find(p => p.id === periodId);
+      if (!per || !confirm(`"${per.name}" paketi kalıcı olarak silinsin mi?`)) return;
+      state.periods = state.periods.filter(p => p.id !== periodId);
+      if (state.activePeriodId === periodId) state.activePeriodId = state.periods[state.periods.length - 1].id;
+      persist();
+      render();
+    }
+
+    function renderPeriods() {
+      document.getElementById('per-count').textContent = `${state.periods.length} dönem`;
+      document.getElementById('periods-list').innerHTML = state.periods.slice().reverse().map((per, revIdx) => {
+        const realIdx = state.periods.length - 1 - revIdx;
+        const isActive = per.id === state.activePeriodId;
+        const hasNext = realIdx < state.periods.length - 1;
+        const totalBal = per.accounts.reduce((s, a) => s + calcPeriodAccountBalance(per, a.id), 0);
+        return `<div class="row"><div class="row-main"><div>${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${per.closed ? 'Kapalı' : 'Açık'} • ${per.txs.length} işlem • Toplam: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="switchPeriod('${per.id}');switchView('accounts');">Aç</button><button class="mini-btn" onclick="togglePeriodClosed('${per.id}')">${per.closed ? 'Kilidi Aç' : 'Kapat'}</button>${hasNext ? `<button class="mini-btn" onclick="propagateCarryForward('${per.id}')">Sonrakine Devret</button>` : ''}<button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
+      }).join('');
+    }
+
     function render() {
-      const inc = state.txs.filter(t=>t.type==='INC'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
-      const exp = state.txs.filter(t=>t.type==='EXP'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
+      renderPeriodBar();
+      const p = getActivePeriod();
+      const inc = p.txs.filter(t=>t.type==='INC'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
+      const exp = p.txs.filter(t=>t.type==='EXP'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
       document.getElementById('sum-inc').textContent = fmt(inc);
       document.getElementById('sum-exp').textContent = fmt(exp);
       renderPeriodNet(inc, exp);
       document.getElementById('accounts-list').innerHTML = ['NAKİT','BANKA','KREDİ KARTI'].map(g => {
-        const items = state.accounts.filter(a=>a.group===g);
+        const items = p.accounts.filter(a=>a.group===g);
         if (!items.length) return '';
         const total = items.reduce((s,a)=>s+calcAccountBalance(a.id),0);
         return `<div class="section"><div class="group-hdr"><span>${g}</span><span>${fmt(total)}</span></div>` + items.map(a=>`<div class="row clickable" onclick="openAccountDetail('${a.id}')"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">Başlangıç: ${fmt(a.initialBalance)} • Hareketler ›</div></div><div class="amt">${fmt(calcAccountBalance(a.id))}</div></div>`).join('') + '</div>';
@@ -634,49 +858,58 @@
         sumBar.classList.add('open');
       } else sumBar.classList.remove('open');
       document.getElementById('all-tx-count').textContent = `${filtered.length} kayıt`;
-      document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t=>buildTxRowHtml(t)).join('') : '<div class="row"><div class="row-sub">Kayıt yok.</div></div>';
-      document.getElementById('set-cat-sub').textContent = `${state.categories.length} kategori • Ekle / Çıkar`;
-      document.getElementById('set-acc-sub').textContent = `${state.accounts.length} hesap • Ekle / Düzenle / Kaldır`;
+      document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t=>buildTxRowHtml(t)).join('') : '<div class="row"><div class="row-sub">Bu dönemde kayıt yok.</div></div>';
+      document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Kapat / Devret / Aç`;
+      document.getElementById('set-cat-sub').textContent = `${p.categories.length} kategori • Ekle / Çıkar`;
+      document.getElementById('set-acc-sub').textContent = `${p.accounts.length} hesap • Ekle / Düzenle / Kaldır`;
       if (currentView==='account-detail' && activeAccountId) renderAccountDetail(activeAccountId);
       if (currentView==='report') renderReport();
+      if (currentView==='settings-periods') renderPeriods();
       if (currentView==='settings-categories') renderCategories();
       if (currentView==='settings-accounts') renderManageAccounts();
     }
 
-    function openSettings(){ currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Ayarlar'; document.getElementById('hdr-sub').textContent='Kategori, Hesap ve Veri Yönetimi'; document.getElementById('nav-accounts').classList.remove('active'); document.getElementById('nav-tx').classList.remove('active'); document.getElementById('nav-report').classList.remove('active'); pushNavTrap(); }
+    function openSettings(){ currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Ayarlar'; document.getElementById('hdr-sub').textContent='Dönem, Kategori, Hesap ve Veri'; ['nav-accounts','nav-tx','nav-report'].forEach(id=>document.getElementById(id).classList.remove('active')); pushNavTrap(); }
+    function openSettingsPeriods(){ currentView='settings-periods'; hideAllViews(); document.getElementById('view-settings-periods').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Dönem Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Dönem Paketleri'; document.getElementById('new-period-date').value=todayISO(); renderPeriods(); pushNavTrap(); }
     function openSettingsCategories(){ currentView='settings-categories'; hideAllViews(); document.getElementById('view-settings-categories').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Kategori Seç'; document.getElementById('hdr-sub').textContent='Ayarlar › Kategoriler'; renderCategories(); pushNavTrap(); }
     function openSettingsAccounts(){ currentView='settings-accounts'; hideAllViews(); document.getElementById('view-settings-accounts').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Hesaplar'; renderManageAccounts(); pushNavTrap(); }
     function openSettingsData(){ currentView='settings-data'; hideAllViews(); document.getElementById('view-settings-data').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Veri ve Yedekleme'; document.getElementById('hdr-sub').textContent='Ayarlar › Yedek, Bulut ve Sıfırlama'; pushNavTrap(); }
     function goBack(){ if (currentView.startsWith('settings-')) openSettings(); else switchView('accounts'); }
-    function switchView(v){ currentView=v; if(v==='accounts') activeAccountId=null; hideAllViews(); document.getElementById('view-'+v).style.display='block'; document.getElementById('btn-back').style.display='none'; document.getElementById('hdr-title').textContent=v==='report'?'HARCAMA RAPORU':'AYLIK BÜTÇEMİZ'; document.getElementById('hdr-sub').textContent=v==='report'?'Kategori Bazlı Rapor':'Muhammed Fatih Aksoy • Hibrit Bulut Defter'; document.getElementById('nav-accounts').classList.toggle('active',v==='accounts'); document.getElementById('nav-tx').classList.toggle('active',v==='tx'); document.getElementById('nav-report').classList.toggle('active',v==='report'); if(v==='report') renderReport(); }
-    function moveCategory(i,d){ const t=i+d; if(t<0||t>=state.categories.length)return; [state.categories[i],state.categories[t]]=[state.categories[t],state.categories[i]]; persist(); renderCategories(); }
-    function renderCategories(){ document.getElementById('cat-count').textContent=`${state.categories.length} kategori`; document.getElementById('cat-list').innerHTML=state.categories.map((c,i)=>`<div class="row"><div class="row-main">${escapeHtml(c)}</div><div class="row-actions"><button class="mini-btn" onclick="moveCategory(${i},-1)">↑</button><button class="mini-btn" onclick="moveCategory(${i},1)">↓</button><button class="mini-btn del" onclick="removeCategory(${i})">Sil</button></div></div>`).join(''); }
-    function addCategory(){ const el=document.getElementById('new-cat-input'); const v=el.value.trim(); if(!v)return; state.categories.push(v); el.value=''; persist(); render(); }
-    function removeCategory(i){ if(!confirm('Silinsin mi?'))return; state.categories.splice(i,1); persist(); render(); }
-    function renderManageAccounts(){ document.getElementById('acc-manage-count').textContent=`${state.accounts.length} hesap`; document.getElementById('acc-manage-list').innerHTML=state.accounts.map(a=>`<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">${a.group}</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditAccModal('${a.id}')">Düzenle</button><button class="mini-btn del" onclick="removeAccount('${a.id}')">Kaldır</button></div></div>`).join(''); }
-    function addAccount(){ const n=document.getElementById('new-acc-name').value.trim(); if(!n)return; state.accounts.push({id:uid('acc'),group:document.getElementById('new-acc-group').value,name:n,initialBalance:parseFloat(document.getElementById('new-acc-init').value)||0}); document.getElementById('new-acc-name').value=''; persist(); render(); }
-    function openEditAccModal(id){ editingAccId=id; const a=state.accounts.find(x=>x.id===id); document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').value=a.group; document.getElementById('edit-acc-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function switchView(v){ currentView=v; if(v==='accounts') activeAccountId=null; hideAllViews(); document.getElementById('view-'+v).style.display='block'; document.getElementById('btn-back').style.display='none'; document.getElementById('hdr-title').textContent=v==='report'?'HARCAMA RAPORU':'AYLIK BÜTÇEMİZ'; document.getElementById('hdr-sub').textContent=v==='report'?'Kategori Bazlı Rapor':'Muhammed Fatih Aksoy • Dönem Paketli Defter'; document.getElementById('nav-accounts').classList.toggle('active',v==='accounts'); document.getElementById('nav-tx').classList.toggle('active',v==='tx'); document.getElementById('nav-report').classList.toggle('active',v==='report'); if(v==='report') renderReport(); }
+
+    function moveCategory(i,d){ const p=getActivePeriod(); const t=i+d; if(t<0||t>=p.categories.length)return; [p.categories[i],p.categories[t]]=[p.categories[t],p.categories[i]]; persist(); renderCategories(); }
+    function renderCategories(){ const p=getActivePeriod(); document.getElementById('cat-count').textContent=`${p.categories.length} kategori`; document.getElementById('cat-list').innerHTML=p.categories.map((c,i)=>`<div class="row"><div class="row-main">${escapeHtml(c)}</div><div class="row-actions"><button class="mini-btn" onclick="moveCategory(${i},-1)">↑</button><button class="mini-btn" onclick="moveCategory(${i},1)">↓</button><button class="mini-btn del" onclick="removeCategory(${i})">Sil</button></div></div>`).join(''); }
+    function addCategory(){ const p=getActivePeriod(); const el=document.getElementById('new-cat-input'); const v=el.value.trim(); if(!v)return; p.categories.push(v); el.value=''; persist(); render(); }
+    function removeCategory(i){ const p=getActivePeriod(); if(!confirm('Silinsin mi?'))return; p.categories.splice(i,1); persist(); render(); }
+
+    function renderManageAccounts(){ const p=getActivePeriod(); document.getElementById('acc-manage-count').textContent=`${p.accounts.length} hesap`; document.getElementById('acc-manage-list').innerHTML=p.accounts.map(a=>`<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">${a.group}</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditAccModal('${a.id}')">Düzenle</button><button class="mini-btn del" onclick="removeAccount('${a.id}')">Kaldır</button></div></div>`).join(''); }
+    function addAccount(){ const p=getActivePeriod(); const n=document.getElementById('new-acc-name').value.trim(); if(!n)return; p.accounts.push({id:uid('acc'),group:document.getElementById('new-acc-group').value,name:n,initialBalance:parseFloat(document.getElementById('new-acc-init').value)||0}); document.getElementById('new-acc-name').value=''; persist(); render(); }
+    function openEditAccModal(id){ const p=getActivePeriod(); editingAccId=id; const a=p.accounts.find(x=>x.id===id); document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').value=a.group; document.getElementById('edit-acc-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeEditAccModal(){ document.getElementById('edit-acc-modal').classList.remove('open'); editingAccId=null; }
-    function saveEditAccount(){ const a=state.accounts.find(x=>x.id===editingAccId); if(a){ a.name=document.getElementById('edit-acc-name-input').value.trim()||a.name; a.group=document.getElementById('edit-acc-group-input').value; persist(); } closeEditAccModal(); render(); }
-    function removeAccount(id){ if(!confirm('Hesap kaldırılsın mı?'))return; state.accounts=state.accounts.filter(a=>a.id!==id); persist(); render(); }
+    function saveEditAccount(){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===editingAccId); if(a){ a.name=document.getElementById('edit-acc-name-input').value.trim()||a.name; a.group=document.getElementById('edit-acc-group-input').value; persist(); } closeEditAccModal(); render(); }
+    function removeAccount(id){ const p=getActivePeriod(); if(!confirm('Hesap kaldırılsın mı?'))return; p.accounts=p.accounts.filter(a=>a.id!==id); persist(); render(); }
+
     function openAccountDetail(id){ activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); pushNavTrap(); }
-    function renderAccountDetail(id){ const a=state.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • Hesap Detayı`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=state.txs.filter(t=>t.type==='TRF'?(t.fromId===id||t.toId===id):t.fromId===id); const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0); const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0); document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Bu hesapta hareket yok.</div></div>'; }
-    function openInitBalanceModal(id){ editingInitAccId=id; const a=state.accounts.find(x=>x.id===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=todayISO(); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=state.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function renderAccountDetail(id){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • ${p.name}`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=p.txs.filter(t=>t.type==='TRF'?(t.fromId===id||t.toId===id):t.fromId===id); const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0); const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0); document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Bu hesapta hareket yok.</div></div>'; }
+
+    function openInitBalanceModal(id){ const p=getActivePeriod(); editingInitAccId=id; const a=p.accounts.find(x=>x.id===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=todayISO(); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeInitModal(){ document.getElementById('init-modal').classList.remove('open'); editingInitAccId=null; }
-    function saveInitBalance(){ const a=state.accounts.find(x=>x.id===editingInitAccId); const val=parseFloat(document.getElementById('init-balance-input').value)||0; a.initialBalance=val; state.txs=state.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0) state.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:state.txs.length+1,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value||'Başlangıç bakiyesi',isoDate:document.getElementById('init-date-input').value||todayISO(),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
-    function populateSelects(){ const o=state.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join(''); document.getElementById('tx-from').innerHTML=o; document.getElementById('tx-to').innerHTML=o; document.getElementById('tx-cat').innerHTML=state.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); }
+    function saveInitBalance(){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===editingInitAccId); const val=parseFloat(document.getElementById('init-balance-input').value)||0; a.initialBalance=val; p.txs=p.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0) p.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:0,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value||'Başlangıç bakiyesi',isoDate:document.getElementById('init-date-input').value||todayISO(),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
+
+    function populateSelects(){ const p=getActivePeriod(); const o=p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join(''); document.getElementById('tx-from').innerHTML=o; document.getElementById('tx-to').innerHTML=o; document.getElementById('tx-cat').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); }
     function openTx(m,defFrom=null){ editingTxId=null; populateSelects(); setMode(m); document.getElementById('modal-title').textContent='Yeni İşlem'; document.getElementById('btn-modal-del').style.display='none'; document.getElementById('tx-date').value=todayISO(); document.getElementById('tx-amount').value=''; document.getElementById('tx-note').value=''; if(defFrom) document.getElementById('tx-from').value=defFrom; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
-    function editTx(id){ const t=state.txs.find(x=>x.id===id); if(!t)return; editingTxId=id; populateSelects(); setMode(t.type); document.getElementById('modal-title').textContent='İşlemi Düzenle'; document.getElementById('btn-modal-del').style.display='block'; document.getElementById('tx-date').value=t.isoDate||todayISO(); document.getElementById('tx-amount').value=t.amount; document.getElementById('tx-from').value=t.fromId; if(t.toId) document.getElementById('tx-to').value=t.toId; if(t.category&&t.type!=='TRF') document.getElementById('tx-cat').value=t.category; document.getElementById('tx-note').value=t.note||''; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function editTx(id){ const p=getActivePeriod(); const t=p.txs.find(x=>x.id===id); if(!t)return; editingTxId=id; populateSelects(); setMode(t.type); document.getElementById('modal-title').textContent='İşlemi Düzenle'; document.getElementById('btn-modal-del').style.display='block'; document.getElementById('tx-date').value=t.isoDate||todayISO(); document.getElementById('tx-amount').value=t.amount; document.getElementById('tx-from').value=t.fromId; if(t.toId) document.getElementById('tx-to').value=t.toId; if(t.category&&t.type!=='TRF') document.getElementById('tx-cat').value=t.category; document.getElementById('tx-note').value=t.note||''; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeModal(){ document.getElementById('modal').classList.remove('open'); editingTxId=null; }
     function setMode(m){ mode=m; ['EXP','INC','TRF'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===m)); document.getElementById('wrap-to').style.display=m==='TRF'?'block':'none'; document.getElementById('wrap-cat').style.display=m==='TRF'?'none':'block'; }
-    function saveTx(){ const amount=parseFloat(document.getElementById('tx-amount').value); if(!amount||amount<=0)return; const isoDate=document.getElementById('tx-date').value||todayISO(); const maxSeq=state.txs.reduce((m,x)=>Math.max(m,Number(x.seq||0)),0); const rec={type:mode,amount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':document.getElementById('tx-cat').value,note:document.getElementById('tx-note').value.trim(),isoDate,date:formatDateTR(isoDate)}; if(editingTxId){ const i=state.txs.findIndex(x=>x.id===editingTxId); if(i!==-1) state.txs[i]={...state.txs[i],...rec}; } else state.txs.push({id:uid('tx'),seq:maxSeq+1,...rec}); persist(); closeModal(); render(); }
-    function deleteTx(id){ if(!confirm('Silinsin mi?'))return; state.txs=state.txs.filter(x=>x.id!==id); persist(); render(); }
+    function saveTx(){ const p=getActivePeriod(); const amount=parseFloat(document.getElementById('tx-amount').value); if(!amount||amount<=0)return; const isoDate=document.getElementById('tx-date').value||todayISO(); const maxSeq=p.txs.reduce((m,x)=>Math.max(m,Number(x.seq||0)),0); const rec={type:mode,amount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':document.getElementById('tx-cat').value,note:document.getElementById('tx-note').value.trim(),isoDate,date:formatDateTR(isoDate)}; if(editingTxId){ const i=p.txs.findIndex(x=>x.id===editingTxId); if(i!==-1) p.txs[i]={...p.txs[i],...rec}; } else p.txs.push({id:uid('tx'),seq:maxSeq+1,...rec}); persist(); closeModal(); render(); }
+    function deleteTx(id){ const p=getActivePeriod(); if(!confirm('Silinsin mi?'))return; p.txs=p.txs.filter(x=>x.id!==id); persist(); render(); }
     function deleteCurrentEditing(){ const id=editingTxId; closeModal(); deleteTx(id); }
-    function exportJSON(){ const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz-yedek.json'; a.click(); }
+
+    function exportJSON(){ const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz-donemler.json'; a.click(); }
     function triggerImportJSON(){ document.getElementById('import-json-input').click(); }
-    function handleImportJSON(ev){ const f=ev.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ const p=JSON.parse(String(r.result||'')); if(!Array.isArray(p.accounts)||!Array.isArray(p.txs)) return alert('Geçersiz JSON.'); if(!confirm('Mevcut verilerin üzerine yüklensin mi?'))return; state={accounts:p.accounts,categories:p.categories||[...DEFAULT_STATE.categories],txs:p.txs}; persist(); render(); alert('Yüklendi.'); }catch{ alert('Okunamadı.'); } }; r.readAsText(f,'utf-8'); ev.target.value=''; }
-    function exportCSV(){ const rows=[['Tarih','Tur','Kaynak','Hedef','Kategori','Tutar','Aciklama']]; sortTxsDesc(state.txs).forEach(t=>rows.push([formatDateTR(t.isoDate||t.date),t.type,getAccName(t.fromId),t.type==='TRF'?getAccName(t.toId):'',t.category,t.amount,t.note||''])); const csv=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n'); const b=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz.csv'; a.click(); }
-    function resetDemo(){ if(!confirm('Sıfırlansın mı?'))return; state=structuredClone(DEFAULT_STATE); persist(); switchView('accounts'); render(); }
+    function handleImportJSON(ev){ const f=ev.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ const p=JSON.parse(String(r.result||'')); if(!Array.isArray(p.periods)&&(!Array.isArray(p.accounts)||!Array.isArray(p.txs))) return alert('Geçersiz JSON.'); if(!confirm('Mevcut verilerin üzerine yüklensin mi?'))return; state=normalizeState(p); persist(); render(); alert('Yüklendi.'); }catch{ alert('Okunamadı.'); } }; r.readAsText(f,'utf-8'); ev.target.value=''; }
+    function exportCSV(){ const p=getActivePeriod(); const rows=[['Donem','Tarih','Tur','Kaynak','Hedef','Kategori','Tutar','Aciklama']]; sortTxsDesc(p.txs).forEach(t=>rows.push([p.name,formatDateTR(t.isoDate||t.date),t.type,getAccName(t.fromId),t.type==='TRF'?getAccName(t.toId):'',t.category,t.amount,t.note||''])); const csv=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n'); const b=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz.csv'; a.click(); }
+    function resetDemo(){ const p=getActivePeriod(); if(!confirm(`"${p.name}" dönemindeki işlemler ve başlangıç bakiyeleri sıfırlansın mı?`))return; p.accounts=structuredClone(DEFAULT_ACCOUNTS); p.categories=[...DEFAULT_CATEGORIES]; p.txs=[]; persist(); switchView('accounts'); render(); }
 
     function setSyncUI(st,txt){
       document.getElementById('sync-dot').className='sync-dot '+st;
@@ -739,10 +972,8 @@
         if(r.status===401&&!retried&&await refreshCloudSession()) return pullFromCloud(pushIfEmpty,true);
         const rows=await r.json();
         if(!r.ok) throw new Error(rows?.message||rows?.hint||`HTTP ${r.status}`);
-        if(Array.isArray(rows)&&rows[0]?.data&&Array.isArray(rows[0].data.accounts)){
-          state=rows[0].data;
-          state.txs=Array.isArray(state.txs)?state.txs:[];
-          state.categories=Array.isArray(state.categories)?state.categories:[...DEFAULT_STATE.categories];
+        if(Array.isArray(rows)&&rows[0]?.data){
+          state=normalizeState(rows[0].data);
           localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
           render();
         } else if(pushIfEmpty) await pushToCloud();
@@ -781,4 +1012,4 @@
     }
   </script>
 </body>
-</html>el.classList.remove 
+</html>
