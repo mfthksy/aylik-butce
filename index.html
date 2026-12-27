@@ -480,14 +480,19 @@
     }
     function toggleFilterPanel() { const open = document.getElementById('filter-panel').classList.toggle('open'); document.getElementById('btn-filter-toggle').querySelector('span').textContent = open ? '▲ Filtrele' : '▼ Filtrele'; }
     function applyFilters() { filters = { dateFrom: document.getElementById('flt-date-from').value, dateTo: document.getElementById('flt-date-to').value, category: document.getElementById('flt-category').value, accountId: document.getElementById('flt-account').value, flow: document.getElementById('flt-flow').value }; render(); }
-    function clearFilters() { filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' }; ['flt-date-from','flt-date-to'].forEach(id=>document.getElementById(id).value=''); render(); }
+    function clearFilters() { filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' }; ['flt-date-from','flt-date-to'].forEach(id=>document.getElementById(id).value=''); document.getElementById('flt-flow').value='ALL'; render(); }
     function getFilteredTxs() {
       return sortTxsDesc(state.txs).filter(t => {
-        const d = t.isoDate || '';
+        const d = t.isoDate || normalizeISO(t.date) || '';
         if (filters.dateFrom && d && d < filters.dateFrom) return false;
         if (filters.dateTo && d && d > filters.dateTo) return false;
         if (filters.category !== 'ALL' && t.category !== filters.category) return false;
-        if (filters.accountId !== 'ALL' && t.fromId !== filters.accountId && t.toId !== filters.accountId) return false;
+        if (filters.accountId !== 'ALL') {
+          const matchAcc = t.type === 'TRF'
+            ? (t.fromId === filters.accountId || t.toId === filters.accountId)
+            : (t.fromId === filters.accountId);
+          if (!matchAcc) return false;
+        }
         if (filters.flow === 'INC') return t.type === 'INC';
         if (filters.flow === 'EXP') return t.type === 'EXP';
         if (filters.flow === 'TRF') return t.type === 'TRF';
@@ -615,7 +620,15 @@
       const sumBar = document.getElementById('filter-summary');
       if (activeFlt) {
         let fIn=0, fOut=0;
-        for (const t of filtered) { if (t.isOpeningBalance) continue; if (t.type==='INC') fIn+=t.amount; else if (t.type==='EXP') fOut+=t.amount; }
+        for (const t of filtered) {
+          if (t.isOpeningBalance) continue;
+          if (t.type==='INC') fIn+=t.amount;
+          else if (t.type==='EXP') fOut+=t.amount;
+          else if (t.type==='TRF' && filters.accountId!=='ALL') {
+            if (t.toId===filters.accountId) fIn+=t.amount;
+            if (t.fromId===filters.accountId) fOut+=t.amount;
+          }
+        }
         document.getElementById('flt-sum-in').textContent = fmt(fIn);
         document.getElementById('flt-sum-out').textContent = fmt(fOut);
         sumBar.classList.add('open');
@@ -768,4 +781,4 @@
     }
   </script>
 </body>
-</html>
+</html>el.classList.remove 
