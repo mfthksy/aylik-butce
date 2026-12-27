@@ -76,7 +76,7 @@
     .rpt-bar-fill { height: 100%; background: var(--red); border-radius: 999px; }
     .rpt-bar-fill.inc { background: var(--green); }
     .rpt-bar-fill.both { background: var(--accent); }
-    .tx-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .tx-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
     .mini-btn { padding: 4px 8px; font-size: 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; }
     .mini-btn.del { color: #ff8080; border-color: rgba(217,75,75,0.35); }
@@ -249,7 +249,7 @@
   <div id="view-settings" style="display:none;">
     <div class="settings-card-box">
       <div class="settings-menu-item" onclick="openSettingsPeriods()">
-        <div><div class="settings-menu-title">Dönem Yönetimi (Ekstre Paketleri)</div><div class="row-sub" id="set-per-sub">Dönemi kapat, devret, geçmiş dönemi aç veya devri yansıt</div></div>
+        <div><div class="settings-menu-title">Dönem Yönetimi (Ekstre Paketleri)</div><div class="row-sub" id="set-per-sub">Dönemi kapat, devret, adını düzenle veya devri yansıt</div></div>
         <span style="color:var(--muted);font-size:20px;">›</span>
       </div>
       <div class="settings-menu-item" onclick="openSettingsCategories()">
@@ -367,6 +367,15 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="edit-period-modal" onclick="if(event.target===this)closeEditPeriodModal()">
+    <div class="modal">
+      <div class="modal-title">Dönem Adını Düzenle</div>
+      <label class="fld">Yeni Dönem Adı</label>
+      <input id="edit-period-name-input" type="text" enterkeyhint="done" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPeriod();}" />
+      <button class="action save" onclick="saveEditPeriod()">KAYDET</button>
+    </div>
+  </div>
+
   <div class="auth-overlay" id="auth-modal" onclick="if(event.target===this&&cloudSession?.access_token)closeAuthModal()">
     <div class="auth-card">
       <div class="modal-title">Bulut Defter Girişi</div>
@@ -467,7 +476,7 @@
 
     let state = loadState();
     let mode = 'EXP', reportMode = 'EXP', currentView = 'accounts', activeAccountId = null;
-    let editingTxId = null, editingInitAccId = null, editingAccId = null;
+    let editingTxId = null, editingInitAccId = null, editingAccId = null, editingPeriodId = null;
     let filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL' };
     const savedCfg = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}') || {};
     let cloudCfg = {
@@ -494,6 +503,7 @@
       if (document.getElementById('modal').classList.contains('open')) { closeModal(); return true; }
       if (document.getElementById('init-modal').classList.contains('open')) { closeInitModal(); return true; }
       if (document.getElementById('edit-acc-modal').classList.contains('open')) { closeEditAccModal(); return true; }
+      if (document.getElementById('edit-period-modal').classList.contains('open')) { closeEditPeriodModal(); return true; }
       return false;
     }
     window.addEventListener('popstate', function () {
@@ -710,6 +720,31 @@
       render();
     }
 
+    function openEditPeriodModal(id) {
+      const per = state.periods.find(p => p.id === id);
+      if (!per) return;
+      editingPeriodId = id;
+      document.getElementById('edit-period-name-input').value = per.name || '';
+      document.getElementById('edit-period-modal').classList.add('open');
+      if (historyReady) pushNavTrap();
+    }
+
+    function closeEditPeriodModal() {
+      document.getElementById('edit-period-modal').classList.remove('open');
+      editingPeriodId = null;
+    }
+
+    function saveEditPeriod() {
+      const per = state.periods.find(p => p.id === editingPeriodId);
+      const nextName = (document.getElementById('edit-period-name-input').value || '').trim();
+      if (per && nextName) {
+        per.name = nextName;
+        persist();
+      }
+      closeEditPeriodModal();
+      render();
+    }
+
     function propagateCarryForward(fromPeriodId) {
       const idx = state.periods.findIndex(p => p.id === fromPeriodId);
       if (idx === -1 || idx >= state.periods.length - 1) return alert('Sonraki dönem bulunamadı.');
@@ -817,7 +852,7 @@
         const isActive = per.id === state.activePeriodId;
         const hasNext = realIdx < state.periods.length - 1;
         const totalBal = per.accounts.reduce((s, a) => s + calcPeriodAccountBalance(per, a.id), 0);
-        return `<div class="row"><div class="row-main"><div>${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${per.closed ? 'Kapalı' : 'Açık'} • ${per.txs.length} işlem • Toplam: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="switchPeriod('${per.id}');switchView('accounts');">Aç</button><button class="mini-btn" onclick="togglePeriodClosed('${per.id}')">${per.closed ? 'Kilidi Aç' : 'Kapat'}</button>${hasNext ? `<button class="mini-btn" onclick="propagateCarryForward('${per.id}')">Sonrakine Devret</button>` : ''}<button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
+        return `<div class="row"><div class="row-main"><div>${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${per.closed ? 'Kapalı' : 'Açık'} • ${per.txs.length} işlem • Toplam: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="switchPeriod('${per.id}');switchView('accounts');">Aç</button><button class="mini-btn" onclick="openEditPeriodModal('${per.id}')">Adını Düzenle</button><button class="mini-btn" onclick="togglePeriodClosed('${per.id}')">${per.closed ? 'Kilidi Aç' : 'Kapat'}</button>${hasNext ? `<button class="mini-btn" onclick="propagateCarryForward('${per.id}')">Sonrakine Devret</button>` : ''}<button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
       }).join('');
     }
 
@@ -859,7 +894,7 @@
       } else sumBar.classList.remove('open');
       document.getElementById('all-tx-count').textContent = `${filtered.length} kayıt`;
       document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t=>buildTxRowHtml(t)).join('') : '<div class="row"><div class="row-sub">Bu dönemde kayıt yok.</div></div>';
-      document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Kapat / Devret / Aç`;
+      document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Kapat / Devret / Düzenle`;
       document.getElementById('set-cat-sub').textContent = `${p.categories.length} kategori • Ekle / Çıkar`;
       document.getElementById('set-acc-sub').textContent = `${p.accounts.length} hesap • Ekle / Düzenle / Kaldır`;
       if (currentView==='account-detail' && activeAccountId) renderAccountDetail(activeAccountId);
