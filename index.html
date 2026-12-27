@@ -339,10 +339,7 @@
     const CLOUD_SESSION_KEY = 'aylik_butcemiz_cloud_session_v1';
     const DEFAULT_CLOUD_CFG = {
       url: 'https://idshhkphxlhudegjnlyn.supabase.co',
-      key: 'const DEFAULT_CLOUD_CFG = {
-  url: 'https://idshhkphxlhudegjnlyn.supabase.co',
-  key: 'SUPABASE_ANON_KEY_BURAYA'
-};'
+      key: 'sb_publishable_ISjG1H108kJ7be11roDbcQ_nw5x6CdP'
     };
 
     const DEFAULT_STATE = {
@@ -559,7 +556,7 @@
       const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
       const email=document.getElementById('sb-email').value.trim();
       const password=document.getElementById('sb-password').value;
-      if(!url||!key||key==='SUPABASE_ANON_KEY_BURAYA') throw new Error('Kodda DEFAULT_CLOUD_CFG.key ayarlanmamış.');
+      if(!url||!key) throw new Error('Kodda DEFAULT_CLOUD_CFG ayarlanmamış.');
       if(!email||!password) throw new Error('E-posta ve şifre girin.');
       cloudCfg={url,key,email};
       localStorage.setItem(CLOUD_CFG_KEY,JSON.stringify(cloudCfg));
