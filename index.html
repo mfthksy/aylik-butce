@@ -106,6 +106,40 @@
     label.fld { display: block; font-size: 11px; color: var(--muted); margin: 0 0 4px 2px; }
     input, select, button.action { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 15px; }
     input[type="date"] { color-scheme: dark; }
+
+    /* Tarih kutusu içi takvim seçici simgesi */
+    .date-input-wrap { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
+    .date-input-wrap > input { margin-bottom: 0; padding-right: 42px; }
+    .date-picker-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .date-picker-btn:hover { border-color: var(--accent); background: rgba(37,161,142,0.18); color: #8ef2e2; }
+    .date-picker-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .native-date-proxy {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      width: 1px;
+      height: 1px;
+      right: 0;
+      bottom: 0;
+      color-scheme: dark;
+    }
+
     button.save { background: var(--accent); border: none; font-weight: 700; cursor: pointer; }
     button.danger { background: rgba(217,75,75,0.2); border: 1px solid var(--red); color: #ff9c9c; font-weight: 600; cursor: pointer; }
     .nav {
@@ -367,12 +401,14 @@
         color: var(--text);
         font-weight: 600;
       }
+      .desktop-tx-grid .date-input-wrap { margin-bottom: 0; }
       .desktop-tx-grid input,
       .desktop-tx-grid select {
         margin-bottom: 0;
         padding: 9px 11px;
         font-size: 14px;
       }
+      .desktop-tx-grid .date-input-wrap > input { padding-right: 38px; }
       .desktop-tx-footer {
         display: flex;
         justify-content: flex-end;
@@ -495,8 +531,24 @@
         </div>
         <div class="filter-panel" id="filter-panel">
           <div class="filter-grid-2">
-            <div><label class="fld">Başlangıç Tarihi</label><input id="flt-date-from" type="date" onchange="applyFilters()" /></div>
-            <div><label class="fld">Bitiş Tarihi</label><input id="flt-date-to" type="date" onchange="applyFilters()" /></div>
+            <div>
+              <label class="fld">Başlangıç Tarihi</label>
+              <div class="date-input-wrap">
+                <input id="flt-date-from" type="date" onchange="applyFilters()" />
+                <button type="button" class="date-picker-btn" title="Tarih seç" onclick="openNativeDatePicker('flt-date-from')">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label class="fld">Bitiş Tarihi</label>
+              <div class="date-input-wrap">
+                <input id="flt-date-to" type="date" onchange="applyFilters()" />
+                <button type="button" class="date-picker-btn" title="Tarih seç" onclick="openNativeDatePicker('flt-date-to')">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                </button>
+              </div>
+            </div>
           </div>
           <label class="fld">Kategori</label><select id="flt-category" onchange="applyFilters()"></select>
           <label class="fld">Hesap</label><select id="flt-account" onchange="applyFilters()"></select>
@@ -531,8 +583,24 @@
             <button class="rpt-tab both" id="rpt-tab-BOTH" onclick="setReportMode('BOTH')">Gelir ve Gider</button>
           </div>
           <div class="filter-grid-2" style="margin-top:10px;text-align:left;">
-            <div><label class="fld">Başlangıç (Opsiyonel)</label><input id="rpt-from" type="date" onchange="renderReport()" /></div>
-            <div><label class="fld">Bitiş (Opsiyonel)</label><input id="rpt-to" type="date" onchange="renderReport()" /></div>
+            <div>
+              <label class="fld">Başlangıç (Opsiyonel)</label>
+              <div class="date-input-wrap">
+                <input id="rpt-from" type="date" onchange="renderReport()" />
+                <button type="button" class="date-picker-btn" title="Tarih seç" onclick="openNativeDatePicker('rpt-from')">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label class="fld">Bitiş (Opsiyonel)</label>
+              <div class="date-input-wrap">
+                <input id="rpt-to" type="date" onchange="renderReport()" />
+                <button type="button" class="date-picker-btn" title="Tarih seç" onclick="openNativeDatePicker('rpt-to')">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                </button>
+              </div>
+            </div>
           </div>
           <div class="bars">
             <div class="bar-box" id="rpt-sum-box"><div class="sub" id="rpt-sum-label">TOPLAM GİDER</div><div class="val" id="rpt-total-val" style="color:var(--red);font-size:19px;font-weight:700;">0,00 ₺</div></div>
@@ -595,7 +663,13 @@
           </div>
           <div class="desktop-tx-grid">
             <label class="fld" for="dtx-date">İşlem günü</label>
-            <input id="dtx-date" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
+            <div class="date-input-wrap">
+              <input id="dtx-date" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
+              <button type="button" class="date-picker-btn" title="Tarih seç" onclick="openDatePickerForInput('dtx-date', 'dtx-date-picker')">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              </button>
+              <input id="dtx-date-picker" type="date" class="native-date-proxy" tabindex="-1" onchange="syncDateFromPicker('dtx-date', this.value)" />
+            </div>
             <label class="fld" for="dtx-cat" id="dlbl-cat">Kategori</label>
             <select id="dtx-cat"></select>
             <label class="fld" for="dtx-from" id="dlbl-from">Hesap</label>
@@ -759,7 +833,13 @@
         <button class="tab trf" id="tab-TRF" onclick="setMode('TRF')">TRANSFER</button>
       </div>
       <label class="fld">Tarih (GG.AA.YYYY)</label>
-      <input id="tx-date" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
+      <div class="date-input-wrap">
+        <input id="tx-date" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
+        <button type="button" class="date-picker-btn" title="Tarih seç" onclick="openDatePickerForInput('tx-date', 'tx-date-picker')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        </button>
+        <input id="tx-date-picker" type="date" class="native-date-proxy" tabindex="-1" onchange="syncDateFromPicker('tx-date', this.value)" />
+      </div>
       <label class="fld">Tutar (₺)</label><input id="tx-amount" type="number" step="0.01" placeholder="Örn: 1250" />
       <div id="wrap-from"><label class="fld" id="lbl-from">Hesap</label><select id="tx-from"></select></div>
       <div id="wrap-to" style="display:none;"><label class="fld">Aktarılan Hesap</label><select id="tx-to"></select></div>
@@ -775,7 +855,13 @@
     <div class="modal">
       <div class="modal-title" id="init-modal-title">Başlangıç Bakiyesi</div>
       <label class="fld">Tarih (GG.AA.YYYY)</label>
-      <input id="init-date-input" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
+      <div class="date-input-wrap">
+        <input id="init-date-input" type="text" inputmode="numeric" maxlength="10" placeholder="GG.AA.YYYY" oninput="autoFormatDateInput(this)" />
+        <button type="button" class="date-picker-btn" title="Tarih seç" onclick="openDatePickerForInput('init-date-input', 'init-date-picker')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        </button>
+        <input id="init-date-picker" type="date" class="native-date-proxy" tabindex="-1" onchange="syncDateFromPicker('init-date-input', this.value)" />
+      </div>
       <label class="fld">Başlangıç Bakiyesi / Tutar (₺)</label><input id="init-balance-input" type="number" step="0.01" />
       <label class="fld">Kategori</label><select id="init-cat-input"></select>
       <label class="fld">Açıklama</label><input id="init-note-input" type="text" />
@@ -875,6 +961,32 @@
       'SU','İNTERNET','DOĞALGAZ','TELEFON FATİH','TELEFON MERYEM','KİRA','KREDİ KARTI ÖDEMESİ',
       'BORÇ ALACAK VERECEK','TRANSFER'
     ];
+
+    function openNativeDatePicker(inputId) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      if (typeof el.showPicker === 'function') {
+        try { el.showPicker(); return; } catch {}
+      }
+      el.focus();
+      el.click();
+    }
+
+    function openDatePickerForInput(textInputId, pickerInputId) {
+      const txtEl = document.getElementById(textInputId);
+      const pickerEl = document.getElementById(pickerInputId);
+      if (!pickerEl) return;
+      const iso = normalizeISO(txtEl?.value || '') || todayISO();
+      pickerEl.value = iso;
+      openNativeDatePicker(pickerInputId);
+    }
+
+    function syncDateFromPicker(textInputId, isoVal) {
+      const txtEl = document.getElementById(textInputId);
+      if (!txtEl || !isoVal) return;
+      txtEl.value = formatDateTR(isoVal);
+      txtEl.dispatchEvent(new Event('change'));
+    }
 
     function normalizeAccountGroups(groups, accounts) {
       const list = Array.isArray(groups) ? groups.map(g => String(g || '').trim()).filter(Boolean) : [];
