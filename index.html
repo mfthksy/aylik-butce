@@ -54,6 +54,11 @@
     .filter-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .filter-summary-bar { margin: 0 14px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: none; }
     .filter-summary-bar.open { display: block; }
+    .rpt-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+    .rpt-tab { padding: 9px 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .rpt-tab.active.exp { background: rgba(217,75,75,0.22); border-color: var(--red); color: #ff9c9c; }
+    .rpt-tab.active.inc { background: rgba(56,183,120,0.22); border-color: var(--green); color: #8ef2c8; }
+    .rpt-tab.active.both { background: rgba(37,161,142,0.22); border-color: var(--accent); color: #8ef2e2; }
     .row { display: flex; justify-content: space-between; align-items: center; padding: 13px 14px; border-top: 1px solid var(--border); gap: 10px; }
     .row.future-tx { background: rgba(224, 169, 56, 0.14); border-left: 3px solid var(--amber); padding-left: 11px; }
     .future-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 700; background: rgba(224, 169, 56, 0.24); color: #f6cb68; vertical-align: middle; }
@@ -64,6 +69,8 @@
     .amt { font-weight: 600; font-size: 15px; white-space: nowrap; }
     .rpt-bar-wrap { height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
     .rpt-bar-fill { height: 100%; background: var(--red); border-radius: 999px; }
+    .rpt-bar-fill.inc { background: var(--green); }
+    .rpt-bar-fill.both { background: var(--accent); }
     .tx-actions { display: flex; gap: 6px; margin-top: 6px; }
     .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
     .mini-btn { padding: 4px 8px; font-size: 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; }
@@ -207,18 +214,23 @@
 
   <div id="view-report" style="display:none;">
     <div class="period-card">
-      <div class="sub">KATEGORİK HARCAMA RAPORU</div>
+      <div class="sub">KATEGORİK RAPOR</div>
+      <div class="rpt-tabs">
+        <button class="rpt-tab inc" id="rpt-tab-INC" onclick="setReportMode('INC')">Gelir</button>
+        <button class="rpt-tab exp active" id="rpt-tab-EXP" onclick="setReportMode('EXP')">Gider</button>
+        <button class="rpt-tab both" id="rpt-tab-BOTH" onclick="setReportMode('BOTH')">Gelir ve Gider</button>
+      </div>
       <div class="filter-grid-2" style="margin-top:10px;text-align:left;">
         <div><label class="fld">Başlangıç</label><input id="rpt-from" type="date" onchange="renderReport()" /></div>
         <div><label class="fld">Bitiş</label><input id="rpt-to" type="date" onchange="renderReport()" /></div>
       </div>
       <div class="bars">
-        <div class="bar-box exp"><div class="sub">TOPLAM GİDER</div><div class="val" id="rpt-total-exp">0,00 ₺</div></div>
+        <div class="bar-box" id="rpt-sum-box"><div class="sub" id="rpt-sum-label">TOPLAM GİDER</div><div class="val" id="rpt-total-val" style="color:var(--red);font-size:19px;font-weight:700;">0,00 ₺</div></div>
         <div class="bar-box"><div class="sub">KATEGORİ SAYISI</div><div class="val" id="rpt-cat-count" style="font-size:19px;font-weight:700;">0</div></div>
       </div>
     </div>
     <div class="section">
-      <div class="group-hdr"><span>KATEGORİ BAZLI HARCAMALAR</span><span id="rpt-tx-count">0 kayıt</span></div>
+      <div class="group-hdr"><span id="rpt-list-hdr">KATEGORİ BAZLI HARCAMALAR</span><span id="rpt-tx-count">0 kayıt</span></div>
       <div id="report-list"></div>
     </div>
   </div>
@@ -375,7 +387,7 @@
     };
 
     let state = loadState();
-    let mode = 'EXP', currentView = 'accounts', activeAccountId = null;
+    let mode = 'EXP', reportMode = 'EXP', currentView = 'accounts', activeAccountId = null;
     let editingTxId = null, editingInitAccId = null, editingAccId = null;
     let filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL' };
     const savedCfg = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}') || {};
@@ -496,45 +508,88 @@
       return `<div class="${rowCls}"><div class="row-main"><div>${escapeHtml(t.category)}${t.note?' • '+escapeHtml(t.note):''}${badge}</div><div class="row-sub">${escapeHtml(sub)} • ${formatDateTR(rawDate)}</div><div class="tx-actions"><button class="mini-btn" onclick="editTx('${t.id}')">Düzenle</button><button class="mini-btn del" onclick="deleteTx('${t.id}')">Sil</button></div></div><div class="amt" style="color:${color}">${prefix} ${fmt(t.amount)}</div></div>`;
     }
     function renderPeriodNet(inc, exp) { const net = (Number(inc) || 0) - (Number(exp) || 0); const netEl = document.getElementById('sum-net'); if (!netEl) return; netEl.textContent = fmtSigned(net); netEl.className = 'val ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : 'neu'); }
+    function setReportMode(m) {
+      reportMode = m;
+      ['INC','EXP','BOTH'].forEach(x => document.getElementById('rpt-tab-'+x)?.classList.toggle('active', x===m));
+      renderReport();
+    }
     function renderReport() {
       const from = document.getElementById('rpt-from')?.value || '';
       const to = document.getElementById('rpt-to')?.value || '';
-      const exps = state.txs.filter(t => {
-        if (t.type !== 'EXP' || t.isOpeningBalance) return false;
+      const txs = state.txs.filter(t => {
+        if (t.isOpeningBalance) return false;
+        if (reportMode === 'INC' && t.type !== 'INC') return false;
+        if (reportMode === 'EXP' && t.type !== 'EXP') return false;
+        if (reportMode === 'BOTH' && t.type !== 'INC' && t.type !== 'EXP') return false;
         const d = t.isoDate || normalizeISO(t.date) || '';
         if (from && d && d < from) return false;
         if (to && d && d > to) return false;
         return true;
       });
+      const sumLbl = document.getElementById('rpt-sum-label');
+      const sumVal = document.getElementById('rpt-total-val');
+      const listHdr = document.getElementById('rpt-list-hdr');
+      const totalInc = txs.filter(t=>t.type==='INC').reduce((s,t)=>s+Number(t.amount||0),0);
+      const totalExp = txs.filter(t=>t.type==='EXP').reduce((s,t)=>s+Number(t.amount||0),0);
+      if (reportMode === 'INC') {
+        sumLbl.textContent = 'TOPLAM GELİR';
+        sumVal.textContent = fmt(totalInc);
+        sumVal.style.color = 'var(--green)';
+        listHdr.textContent = 'KATEGORİ BAZLI GELİRLER';
+      } else if (reportMode === 'BOTH') {
+        const net = totalInc - totalExp;
+        sumLbl.textContent = 'NET (GELİR - GİDER)';
+        sumVal.textContent = fmtSigned(net);
+        sumVal.style.color = net > 0 ? 'var(--green)' : net < 0 ? 'var(--red)' : 'var(--muted)';
+        listHdr.textContent = 'KATEGORİ BAZLI GELİR VE GİDER';
+      } else {
+        sumLbl.textContent = 'TOPLAM GİDER';
+        sumVal.textContent = fmt(totalExp);
+        sumVal.style.color = 'var(--red)';
+        listHdr.textContent = 'KATEGORİ BAZLI HARCAMALAR';
+      }
       const map = new Map();
-      let total = 0;
-      for (const t of exps) {
+      for (const t of txs) {
         const cat = t.category || 'DİĞER HARCAMALAR';
-        const cur = map.get(cat) || { cat, amount: 0, count: 0 };
-        cur.amount += Number(t.amount || 0);
+        const cur = map.get(cat) || { cat, inc: 0, exp: 0, count: 0 };
+        if (t.type === 'INC') cur.inc += Number(t.amount || 0);
+        if (t.type === 'EXP') cur.exp += Number(t.amount || 0);
         cur.count += 1;
         map.set(cat, cur);
-        total += Number(t.amount || 0);
       }
-      const rows = Array.from(map.values()).sort((a, b) => b.amount - a.amount);
-      document.getElementById('rpt-total-exp').textContent = fmt(total);
+      const rows = Array.from(map.values()).sort((a, b) => {
+        const va = reportMode === 'INC' ? a.inc : reportMode === 'BOTH' ? (a.inc + a.exp) : a.exp;
+        const vb = reportMode === 'INC' ? b.inc : reportMode === 'BOTH' ? (b.inc + b.exp) : b.exp;
+        return vb - va;
+      });
       document.getElementById('rpt-cat-count').textContent = String(rows.length);
-      document.getElementById('rpt-tx-count').textContent = `${exps.length} kayıt`;
+      document.getElementById('rpt-tx-count').textContent = `${txs.length} kayıt`;
       const listEl = document.getElementById('report-list');
       if (!rows.length) {
-        listEl.innerHTML = '<div class="row"><div class="row-sub">Seçili aralıkta gider kaydı yok.</div></div>';
+        listEl.innerHTML = '<div class="row"><div class="row-sub">Seçili aralıkta kayıt yok.</div></div>';
         return;
       }
+      const maxVal = Math.max(...rows.map(r => reportMode === 'INC' ? r.inc : reportMode === 'BOTH' ? Math.max(r.inc, r.exp) : r.exp), 1);
+      const baseTotal = reportMode === 'INC' ? Math.max(totalInc, 1) : Math.max(totalExp, 1);
       listEl.innerHTML = rows.map(r => {
-        const pct = total > 0 ? (r.amount / total) * 100 : 0;
         const safeCat = encodeURIComponent(r.cat);
-        return `<div class="row clickable" onclick="openCategoryInTx(decodeURIComponent('${safeCat}'), '${from}', '${to}')"><div class="row-main"><div>${escapeHtml(r.cat)} <span class="row-sub">(${r.count} işlem • %${pct.toFixed(1).replace('.', ',')})</span></div><div class="rpt-bar-wrap"><div class="rpt-bar-fill" style="width:${pct.toFixed(1)}%"></div></div></div><div class="amt" style="color:var(--red)">${fmt(r.amount)}</div></div>`;
+        if (reportMode === 'BOTH') {
+          const pctInc = (r.inc / maxVal) * 100;
+          const pctExp = (r.exp / maxVal) * 100;
+          return `<div class="row clickable" onclick="openCategoryInTx(decodeURIComponent('${safeCat}'), '${from}', '${to}', 'ALL')"><div class="row-main"><div>${escapeHtml(r.cat)} <span class="row-sub">(${r.count} işlem)</span></div><div class="row-sub" style="color:var(--green);">Gelir: ${fmt(r.inc)} • <span style="color:var(--red);">Gider: ${fmt(r.exp)}</span></div><div class="rpt-bar-wrap"><div class="rpt-bar-fill inc" style="width:${pctInc.toFixed(1)}%"></div></div><div class="rpt-bar-wrap" style="margin-top:3px;"><div class="rpt-bar-fill" style="width:${pctExp.toFixed(1)}%"></div></div></div><div class="amt" style="color:var(--accent)">${fmtSigned(r.inc - r.exp)}</div></div>`;
+        }
+        const val = reportMode === 'INC' ? r.inc : r.exp;
+        const pct = (val / baseTotal) * 100;
+        const color = reportMode === 'INC' ? 'var(--green)' : 'var(--red)';
+        const fillCls = reportMode === 'INC' ? 'rpt-bar-fill inc' : 'rpt-bar-fill';
+        return `<div class="row clickable" onclick="openCategoryInTx(decodeURIComponent('${safeCat}'), '${from}', '${to}', '${reportMode}')"><div class="row-main"><div>${escapeHtml(r.cat)} <span class="row-sub">(${r.count} işlem • %${pct.toFixed(1).replace('.', ',')})</span></div><div class="rpt-bar-wrap"><div class="${fillCls}" style="width:${pct.toFixed(1)}%"></div></div></div><div class="amt" style="color:${color}">${fmt(val)}</div></div>`;
       }).join('');
     }
-    function openCategoryInTx(category, dateFrom = '', dateTo = '') {
-      filters = { dateFrom, dateTo, category, accountId: 'ALL', flow: 'EXP' };
+    function openCategoryInTx(category, dateFrom = '', dateTo = '', flow = 'EXP') {
+      filters = { dateFrom, dateTo, category, accountId: 'ALL', flow };
       document.getElementById('flt-date-from').value = dateFrom;
       document.getElementById('flt-date-to').value = dateTo;
+      document.getElementById('flt-flow').value = flow;
       document.getElementById('filter-panel').classList.add('open');
       switchView('tx');
       render();
@@ -580,7 +635,7 @@
     function openSettingsAccounts(){ currentView='settings-accounts'; hideAllViews(); document.getElementById('view-settings-accounts').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Hesaplar'; renderManageAccounts(); pushNavTrap(); }
     function openSettingsData(){ currentView='settings-data'; hideAllViews(); document.getElementById('view-settings-data').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Veri ve Yedekleme'; document.getElementById('hdr-sub').textContent='Ayarlar › Yedek, Bulut ve Sıfırlama'; pushNavTrap(); }
     function goBack(){ if (currentView.startsWith('settings-')) openSettings(); else switchView('accounts'); }
-    function switchView(v){ currentView=v; if(v==='accounts') activeAccountId=null; hideAllViews(); document.getElementById('view-'+v).style.display='block'; document.getElementById('btn-back').style.display='none'; document.getElementById('hdr-title').textContent=v==='report'?'HARCAMA RAPORU':'AYLIK BÜTÇEMİZ'; document.getElementById('hdr-sub').textContent=v==='report'?'Kategori Bazlı Gider Dağılımı':'Muhammed Fatih Aksoy • Hibrit Bulut Defter'; document.getElementById('nav-accounts').classList.toggle('active',v==='accounts'); document.getElementById('nav-tx').classList.toggle('active',v==='tx'); document.getElementById('nav-report').classList.toggle('active',v==='report'); if(v==='report') renderReport(); }
+    function switchView(v){ currentView=v; if(v==='accounts') activeAccountId=null; hideAllViews(); document.getElementById('view-'+v).style.display='block'; document.getElementById('btn-back').style.display='none'; document.getElementById('hdr-title').textContent=v==='report'?'HARCAMA RAPORU':'AYLIK BÜTÇEMİZ'; document.getElementById('hdr-sub').textContent=v==='report'?'Kategori Bazlı Rapor':'Muhammed Fatih Aksoy • Hibrit Bulut Defter'; document.getElementById('nav-accounts').classList.toggle('active',v==='accounts'); document.getElementById('nav-tx').classList.toggle('active',v==='tx'); document.getElementById('nav-report').classList.toggle('active',v==='report'); if(v==='report') renderReport(); }
     function moveCategory(i,d){ const t=i+d; if(t<0||t>=state.categories.length)return; [state.categories[i],state.categories[t]]=[state.categories[t],state.categories[i]]; persist(); renderCategories(); }
     function renderCategories(){ document.getElementById('cat-count').textContent=`${state.categories.length} kategori`; document.getElementById('cat-list').innerHTML=state.categories.map((c,i)=>`<div class="row"><div class="row-main">${escapeHtml(c)}</div><div class="row-actions"><button class="mini-btn" onclick="moveCategory(${i},-1)">↑</button><button class="mini-btn" onclick="moveCategory(${i},1)">↓</button><button class="mini-btn del" onclick="removeCategory(${i})">Sil</button></div></div>`).join(''); }
     function addCategory(){ const el=document.getElementById('new-cat-input'); const v=el.value.trim(); if(!v)return; state.categories.push(v); el.value=''; persist(); render(); }
