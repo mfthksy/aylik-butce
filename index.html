@@ -251,7 +251,7 @@
       <button id="btn-back" class="back-btn" style="display:none;" onclick="goBack()">← Geri</button>
       <div style="min-width:0;">
         <div class="title" id="hdr-title">AYLIK BÜTÇEMİZ</div>
-        <div class="sub" id="hdr-sub">Muhammed Fatih Aksoy • Dönem Paketli Defter</div>
+        <div class="sub" id="hdr-sub">Misafir Oturum • Dönem Paketli Defter</div>
       </div>
     </div>
     <div class="hdr-right">
@@ -279,7 +279,7 @@
         <span>Raporlar</span>
       </button>
       <button class="dock-nav-btn" id="dock-nav-settings" onclick="desktopSelectView('settings')">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l-.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l-.06-.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Ayarlar</span>
       </button>
     </aside>
@@ -721,7 +721,8 @@
   </nav>
 
   <script>
-    const STORAGE_KEY_PREFIX = 'aylik_butcemiz_v15';
+    const STORAGE_KEY_PREFIX = 'aylik_butcemiz_v16';
+    const LEGACY_STORAGE_KEYS = ['aylik_butcemiz_v15'];
     const CLOUD_CFG_KEY = 'aylik_butcemiz_cloud_cfg_v1';
     const CLOUD_SESSION_KEY = 'aylik_butcemiz_cloud_session_v1';
     const OFFLINE_OPT_KEY = 'aylik_butcemiz_offline_opt_v1';
@@ -746,6 +747,11 @@
       'SU','İNTERNET','DOĞALGAZ','TELEFON FATİH','TELEFON MERYEM','KİRA','KREDİ KARTI ÖDEMESİ',
       'BORÇ ALACAK VERECEK','TRANSFER'
     ];
+
+    // Eski v15 anahtarlarını temizle (oturumlar arası sızıntıyı önler)
+    for (const legacyKey of LEGACY_STORAGE_KEYS) {
+      try { localStorage.removeItem(legacyKey); } catch {}
+    }
 
     function openNativeDatePicker(inputId) {
       const el = document.getElementById(inputId);
@@ -859,6 +865,7 @@
     }
 
     function loadStateForSession(sess = cloudSession) {
+      if (!sess?.user?.id) return makeDefaultState();
       try {
         const key = getStorageKeyForSession(sess);
         const raw = localStorage.getItem(key);
@@ -961,6 +968,7 @@
 
     function persist() {
       localStorage.setItem(getStorageKeyForSession(cloudSession), JSON.stringify(state));
+      if (!cloudSession?.access_token || !cloudSession?.user?.id) return;
       clearTimeout(cloudSyncTimer);
       cloudSyncTimer = setTimeout(pushToCloud, 450);
     }
@@ -1131,6 +1139,33 @@
       render();
     }
 
+    function renderHeaderSubtitle() {
+      const subEl = document.getElementById('hdr-sub');
+      if (!subEl) return;
+      if (currentView === 'report') {
+        subEl.textContent = 'Kategori Bazlı Rapor';
+        return;
+      }
+      if (currentView === 'account-detail' && activeAccountId) {
+        const p = getActivePeriod();
+        const a = p.accounts.find(x => x.id === activeAccountId);
+        if (a) {
+          subEl.textContent = `${a.group} • ${p.name}`;
+          return;
+        }
+      }
+      if (currentView.startsWith('settings-')) return;
+      if (currentView === 'settings') {
+        subEl.textContent = 'Dönem, Kategori, Hesap, Grup ve Veri';
+        return;
+      }
+      if (cloudSession?.user?.email) {
+        subEl.textContent = `${cloudSession.user.email} • Dönem Paketli Defter`;
+      } else {
+        subEl.textContent = 'Misafir Oturum • Dönem Paketli Defter';
+      }
+    }
+
     function renderPeriodLabel() {
       const p = getActivePeriod();
       document.getElementById('period-card-label').textContent = `${p.name} • AÇIK`;
@@ -1281,6 +1316,7 @@
 
     function render() {
       renderPeriodLabel();
+      renderHeaderSubtitle();
       const p = getActivePeriod();
       const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
       populateGroupSelects();
@@ -1333,7 +1369,7 @@
       desktopSyncForm();
     }
 
-    function openSettings(){ currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Ayarlar'; document.getElementById('hdr-sub').textContent='Dönem, Kategori, Hesap, Grup ve Veri'; ['nav-accounts','nav-tx','nav-report'].forEach(id=>document.getElementById(id).classList.remove('active')); if (isDesktopLayout()) { ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'settings')); document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-subview', 'desktop-settings-detail', 'desktop-account-detail'); document.body.classList.add('desktop-settings-menu'); } pushNavTrap(); }
+    function openSettings(){ currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Ayarlar'; renderHeaderSubtitle(); ['nav-accounts','nav-tx','nav-report'].forEach(id=>document.getElementById(id).classList.remove('active')); if (isDesktopLayout()) { ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'settings')); document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-subview', 'desktop-settings-detail', 'desktop-account-detail'); document.body.classList.add('desktop-settings-menu'); } pushNavTrap(); }
     function openSettingsPeriods(){ currentView='settings-periods'; hideAllViews(); document.getElementById('view-settings-periods').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Dönem Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Dönem Paketleri'; renderPeriods(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-account-detail'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Dönem Yönetimi'; } pushNavTrap(); }
     function openSettingsCategories(){ currentView='settings-categories'; hideAllViews(); document.getElementById('view-settings-categories').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Kategori Seç'; document.getElementById('hdr-sub').textContent='Ayarlar › Kategoriler'; renderCategories(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-account-detail'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Kategori Seç'; } pushNavTrap(); }
     function openSettingsAccounts(){ currentView='settings-accounts'; hideAllViews(); document.getElementById('view-settings-accounts').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Hesaplar'; populateGroupSelects(); renderManageAccounts(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-account-detail'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Hesap Yönetimi'; } pushNavTrap(); }
@@ -1344,7 +1380,7 @@
       currentView=v; if(v==='accounts') activeAccountId=null; hideAllViews();
       document.getElementById('view-'+v).style.display='block'; document.getElementById('btn-back').style.display='none';
       document.getElementById('hdr-title').textContent=v==='report'?'HARCAMA RAPORU':'AYLIK BÜTÇEMİZ';
-      document.getElementById('hdr-sub').textContent=v==='report'?'Kategori Bazlı Rapor':'Muhammed Fatih Aksoy • Dönem Paketli Defter';
+      renderHeaderSubtitle();
       document.getElementById('nav-accounts').classList.toggle('active',v==='accounts');
       document.getElementById('nav-tx').classList.toggle('active',v==='tx');
       document.getElementById('nav-report').classList.toggle('active',v==='report');
@@ -1366,292 +1402,4 @@
     function renderManageAccounts(){ const p=getActivePeriod(); document.getElementById('acc-manage-count').textContent=`${p.accounts.length} hesap`; document.getElementById('acc-manage-list').innerHTML=p.accounts.map(a=>`<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">${escapeHtml(a.group)}</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditAccModal('${a.id}')">Düzenle</button><button class="mini-btn del" onclick="removeAccount('${a.id}')">Kaldır</button></div></div>`).join(''); }
     function addAccount(){ const p=getActivePeriod(); const groups=normalizeAccountGroups(p.accountGroups,p.accounts); const n=document.getElementById('new-acc-name').value.trim(); if(!n)return; const initVal=parseFloat(document.getElementById('new-acc-init').value)||0; const accId=uid('acc'); const grp=document.getElementById('new-acc-group').value||groups[0]||'BANKA'; p.accounts.push({id:accId,group:grp,name:n,initialBalance:initVal}); if(initVal!==0) p.txs.push({id:'open_'+accId+'_'+Date.now(),seq:0,type:initVal>=0?'INC':'EXP',amount:Math.abs(initVal),fromId:accId,toId:accId,category:'NAKİT',note:'Başlangıç bakiyesi',isoDate:todayISO(),date:formatDateTR(todayISO()),isOpeningBalance:true}); document.getElementById('new-acc-name').value=''; document.getElementById('new-acc-init').value=''; persist(); render(); }
     function openEditAccModal(id){ const p=getActivePeriod(); editingAccId=id; const a=p.accounts.find(x=>x.id===id); populateGroupSelects(); document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').value=a.group; document.getElementById('edit-acc-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
-    function closeEditAccModal(){ document.getElementById('edit-acc-modal').classList.remove('open'); editingAccId=null; }
-    function saveEditAccount(){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===editingAccId); if(a){ a.name=document.getElementById('edit-acc-name-input').value.trim()||a.name; a.group=document.getElementById('edit-acc-group-input').value; persist(); } closeEditAccModal(); render(); }
-    function removeAccount(id){ const p=getActivePeriod(); if(!confirm('Hesap kaldırılsın mı?'))return; p.accounts=p.accounts.filter(a=>a.id!==id); persist(); render(); }
-
-    function addAccountGroup() {
-      const p = getActivePeriod(); const input = document.getElementById('new-grp-name');
-      const name = String(input?.value || '').trim().toLocaleUpperCase('tr-TR');
-      if (!name) return;
-      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
-      if (groups.some(g => g.toLocaleUpperCase('tr-TR') === name)) { alert('Bu hesap grubu zaten mevcut.'); return; }
-      groups.push(name); p.accountGroups = groups; input.value = ''; persist(); render();
-    }
-    function moveAccountGroup(index, delta) {
-      const p = getActivePeriod(); const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
-      const target = index + delta; if (target < 0 || target >= groups.length) return;
-      [groups[index], groups[target]] = [groups[target], groups[index]]; p.accountGroups = groups; persist(); render();
-    }
-    function openEditGroupModal(groupName) { editingGrpName = groupName; document.getElementById('edit-grp-name-input').value = groupName; document.getElementById('edit-grp-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
-    function closeEditGrpModal() { document.getElementById('edit-grp-modal').classList.remove('open'); editingGrpName = null; }
-    function saveEditGroup() {
-      const p = getActivePeriod(); const oldName = editingGrpName;
-      const nextName = String(document.getElementById('edit-grp-name-input').value || '').trim().toLocaleUpperCase('tr-TR');
-      if (!oldName || !nextName) return;
-      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
-      if (groups.some(g => g !== oldName && g.toLocaleUpperCase('tr-TR') === nextName)) { alert('Bu isimde başka bir hesap grubu zaten var.'); return; }
-      p.accountGroups = groups.map(g => (g === oldName ? nextName : g));
-      p.accounts.forEach(a => { if (a.group === oldName) a.group = nextName; });
-      persist(); closeEditGrpModal(); render();
-    }
-    function removeAccountGroup(groupName) {
-      const p = getActivePeriod(); const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
-      if (groups.length <= 1) return alert('En az bir hesap grubu kalmalıdır.');
-      const accCount = p.accounts.filter(a => a.group === groupName).length;
-      const fallback = groups.find(g => g !== groupName) || 'BANKA';
-      if (!confirm(accCount > 0 ? `"${groupName}" grubundaki ${accCount} hesap "${fallback}" grubuna taşansın ve grup silinsin mi?` : `"${groupName}" grubu silinsin mi?`)) return;
-      p.accounts.forEach(a => { if (a.group === groupName) a.group = fallback; });
-      p.accountGroups = groups.filter(g => g !== groupName); persist(); render();
-    }
-    function moveAccountToGroup(accId, targetGroup) { const p = getActivePeriod(); const acc = p.accounts.find(a => a.id === accId); if (!acc || !targetGroup) return; acc.group = targetGroup; persist(); render(); }
-    function renderManageGroups() {
-      const p = getActivePeriod(); const groups = normalizeAccountGroups(p.accountGroups, p.accounts); p.accountGroups = groups;
-      document.getElementById('grp-manage-count').textContent = `${groups.length} grup`;
-      document.getElementById('grp-manage-list').innerHTML = groups.map((g, idx) => {
-        const count = p.accounts.filter(a => a.group === g).length; const safeG = encodeURIComponent(g);
-        return `<div class="row"><div class="row-main"><div>${escapeHtml(g)}</div><div class="row-sub">${count} hesap</div></div><div class="row-actions"><button class="mini-btn" onclick="moveAccountGroup(${idx},-1)">↑</button><button class="mini-btn" onclick="moveAccountGroup(${idx},1)">↓</button><button class="mini-btn" onclick="openEditGroupModal(decodeURIComponent('${safeG}'))">Düzenle</button><button class="mini-btn del" onclick="removeAccountGroup(decodeURIComponent('${safeG}'))">Sil</button></div></div>`;
-      }).join('');
-      document.getElementById('grp-move-count').textContent = `${p.accounts.length} hesap`;
-      document.getElementById('grp-accounts-move-list').innerHTML = p.accounts.length
-        ? p.accounts.map(a => `<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">Mevcut grup: ${escapeHtml(a.group)}</div></div><div class="row-actions"><select class="inline-grp-select" onchange="moveAccountToGroup('${a.id}', this.value)">${groups.map(g => `<option value="${escapeHtml(g)}" ${a.group === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}</select></div></div>`).join('')
-        : '<div class="row"><div class="row-sub">Hesap bulunmuyor.</div></div>';
-    }
-
-    function openAccountDetail(id){
-      activeAccountId=id; currentView='account-detail'; hideAllViews();
-      document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block';
-      renderAccountDetail(id);
-      if (isDesktopLayout()) { ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'accounts')); document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-subview'); document.body.classList.add('desktop-account-detail'); }
-      desktopSyncForm(); pushNavTrap();
-    }
-    function renderAccountDetail(id){
-      const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===id); if(!a)return;
-      document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • ${p.name}`;
-      document.getElementById('acc-det-group').textContent=a.group;
-      const nameEl = document.getElementById('acc-det-name'); if (nameEl) nameEl.textContent = a.name;
-      document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance);
-      const rel=p.txs.filter(t=>t.type==='TRF'?(t.fromId===id||t.toId===id):t.fromId===id);
-      const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0);
-      const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0);
-      document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp);
-      document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`;
-      document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Bu hesapta hareket yok.</div></div>';
-    }
-
-    function openInitBalanceModal(id){ const p=getActivePeriod(); editingInitAccId=id; const a=p.accounts.find(x=>x.id===id); const existingOpen=p.txs.find(t=>t.isOpeningBalance&&t.fromId===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=formatDateTR(existingOpen?.isoDate||existingOpen?.date||todayISO()); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); if(existingOpen?.category&&p.categories.includes(existingOpen.category)) document.getElementById('init-cat-input').value=existingOpen.category; document.getElementById('init-note-input').value=existingOpen?.note||'Başlangıç bakiyesi'; document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
-    function closeInitModal(){ document.getElementById('init-modal').classList.remove('open'); editingInitAccId=null; }
-    function saveInitBalance(){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===editingInitAccId); const val=parseFloat(document.getElementById('init-balance-input').value)||0; const rawDate=document.getElementById('init-date-input').value.trim(); const isoDate=normalizeISO(rawDate); if(!isoDate){ alert('Geçerli bir tarih girin (GG.AA.YYYY).'); return; } a.initialBalance=val; p.txs=p.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0) p.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:0,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value||'Başlangıç bakiyesi',isoDate,date:formatDateTR(isoDate),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
-
-    function populateSelects(){ const p=getActivePeriod(); const o=p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join(''); document.getElementById('tx-from').innerHTML=o; document.getElementById('tx-to').innerHTML=o; document.getElementById('tx-cat').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); }
-    function openTx(m,defFrom=null){ editingTxId=null; populateSelects(); setMode(m); document.getElementById('modal-title').textContent='Yeni İşlem'; document.getElementById('btn-modal-del').style.display='none'; document.getElementById('tx-date').value=formatDateTR(todayISO()); document.getElementById('tx-amount').value=''; document.getElementById('tx-note').value=''; if(defFrom) document.getElementById('tx-from').value=defFrom; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
-    function editTx(id){ const p=getActivePeriod(); const t=p.txs.find(x=>x.id===id); if(!t)return; editingTxId=id; populateSelects(); setMode(t.type); document.getElementById('modal-title').textContent='İşlemi Düzenle'; document.getElementById('btn-modal-del').style.display='block'; document.getElementById('tx-date').value=formatDateTR(t.isoDate||t.date||todayISO()); document.getElementById('tx-amount').value=t.amount; document.getElementById('tx-from').value=t.fromId; if(t.toId) document.getElementById('tx-to').value=t.toId; if(t.category&&t.type!=='TRF') document.getElementById('tx-cat').value=t.category; document.getElementById('tx-note').value=t.note||''; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
-    function closeModal(){ document.getElementById('modal').classList.remove('open'); editingTxId=null; }
-    function setMode(m){ mode=m; ['EXP','INC','TRF'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===m)); document.getElementById('wrap-to').style.display=m==='TRF'?'block':'none'; document.getElementById('wrap-cat').style.display=m==='TRF'?'none':'block'; }
-    function saveTx(){ const p=getActivePeriod(); const amount=parseFloat(document.getElementById('tx-amount').value); if(!amount||amount<=0)return; const rawDate=document.getElementById('tx-date').value.trim(); const isoDate=normalizeISO(rawDate); if(!isoDate){ alert('Geçerli bir tarih girin (GG.AA.YYYY).'); return; } const maxSeq=p.txs.reduce((m,x)=>Math.max(m,Number(x.seq||0)),0); const rec={type:mode,amount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':document.getElementById('tx-cat').value,note:document.getElementById('tx-note').value.trim(),isoDate,date:formatDateTR(isoDate)}; if(editingTxId){ const i=p.txs.findIndex(x=>x.id===editingTxId); if(i!==-1){ const prev=p.txs[i]; p.txs[i]={...prev,...rec}; if(prev.isOpeningBalance){ const acc=p.accounts.find(a=>a.id===prev.fromId); if(acc) acc.initialBalance=rec.type==='EXP'?-rec.amount:rec.amount; } } } else p.txs.push({id:uid('tx'),seq:maxSeq+1,...rec}); persist(); closeModal(); render(); }
-    function deleteTx(id){ const p=getActivePeriod(); const target=p.txs.find(x=>x.id===id); if(!target||!confirm('Silinsin mi?'))return; p.txs=p.txs.filter(x=>x.id!==id); if(target.isOpeningBalance){ const acc=p.accounts.find(a=>a.id===target.fromId); if(acc) acc.initialBalance=0; } persist(); render(); }
-    function deleteCurrentEditing(){ const id=editingTxId; closeModal(); deleteTx(id); }
-
-    function exportJSON(){ const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz-donemler.json'; a.click(); }
-    function triggerImportJSON(){ document.getElementById('import-json-input').click(); }
-    function handleImportJSON(ev){ const f=ev.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ const p=JSON.parse(String(r.result||'')); if(!Array.isArray(p.periods)&&(!Array.isArray(p.accounts)||!Array.isArray(p.txs))) return alert('Geçersiz JSON.'); if(!confirm('Mevcut verilerin üzerine yüklensin mi?'))return; state=normalizeState(p); persist(); render(); alert('Yüklendi.'); }catch{ alert('Okunamadı.'); } }; r.readAsText(f,'utf-8'); ev.target.value=''; }
-    function exportCSV(){ const p=getActivePeriod(); const rows=[['Donem','Tarih','Tur','Kaynak','Hedef','Kategori','Tutar','Aciklama']]; sortTxsDesc(p.txs).forEach(t=>rows.push([p.name,formatDateTR(t.isoDate||t.date),t.type,getAccName(t.fromId),t.type==='TRF'?getAccName(t.toId):'',t.category,t.amount,t.note||''])); const csv=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n'); const b=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz.csv'; a.click(); }
-    function resetDemo(){ const p=getActivePeriod(); if(!confirm(`"${p.name}" dönemindeki işlemler ve başlangıç bakiyeleri sıfırlansın mı?`))return; p.accountGroups=[...DEFAULT_ACCOUNT_GROUPS]; p.accounts=structuredClone(DEFAULT_ACCOUNTS); p.categories=[...DEFAULT_CATEGORIES]; p.txs=[]; persist(); switchView('accounts'); render(); }
-
-    function setSyncUI(st,txt){
-      const dot=document.getElementById('sync-dot'); if(dot) dot.className='sync-dot '+st;
-      const statusText=document.getElementById('sync-status-text'); if(statusText) statusText.textContent=txt;
-      const ok=Boolean(cloudSession?.access_token);
-      const authSettingsBtn=document.getElementById('btn-auth-settings'); if(authSettingsBtn) authSettingsBtn.style.display=ok?'none':'flex';
-      const lo=document.getElementById('btn-logout-settings'); if(lo) lo.style.display=ok?'flex':'none';
-      const ci=document.getElementById('cloud-account-info'); if(ci) ci.textContent=ok?`Bağlı hesap: ${cloudSession.user?.email||''}`:'Henüz bulut oturumu açık değil (Yerel mod).';
-    }
-    function openAuthModal(){ document.getElementById('sb-email').value=cloudCfg.email||cloudSession?.user?.email||''; document.getElementById('sb-password').value=''; document.getElementById('auth-msg').textContent=''; document.getElementById('auth-note').textContent='Hem telefondan hem bilgisayardan aynı e-posta ve şifre ile giriş yapın.'; document.getElementById('auth-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
-    function closeAuthModal(){ document.getElementById('auth-modal').classList.remove('open'); }
-    function continueOffline(){
-      localStorage.setItem(OFFLINE_OPT_KEY,'1');
-      cloudSession = null;
-      localStorage.removeItem(CLOUD_SESSION_KEY);
-      resetRuntimeStateForNewSession(null);
-      render();
-      closeAuthModal();
-      setSyncUI('offline','Yerel mod (Çevrimdışı)');
-    }
-    function getCloudHeaders(){ return {'Content-Type':'application/json','apikey':cloudCfg.key,'Authorization':`Bearer ${cloudSession.access_token}`}; }
-    async function refreshCloudSession() {
-      const rt = cloudSession?.refresh_token;
-      const url = (cloudCfg.url || DEFAULT_CLOUD_CFG.url || '').trim().replace(/\/+$/, '');
-      const key = (cloudCfg.key || DEFAULT_CLOUD_CFG.key || '').trim();
-      if (!rt || !url || !key) return false;
-      const r = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': key }, body: JSON.stringify({ refresh_token: rt }) });
-      if (!r.ok) return false;
-      const d = await r.json(); if (!d?.access_token) return false;
-      cloudSession = { ...cloudSession, ...d };
-      localStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify(cloudSession));
-      return true;
-    }
-    async function cloudAuth(ep){
-      const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
-      const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
-      const email=document.getElementById('sb-email').value.trim();
-      const password=document.getElementById('sb-password').value;
-      if(!url||!key) throw new Error('Kodda DEFAULT_CLOUD_CFG ayarlanmamış.');
-      if(!email||!password) throw new Error('E-posta ve şifre girin.');
-      cloudCfg={url,key,email}; localStorage.setItem(CLOUD_CFG_KEY,JSON.stringify(cloudCfg));
-      const r=await fetch(`${url}/auth/v1/${ep}`,{method:'POST',headers:{'Content-Type':'application/json','apikey':key},body:JSON.stringify({email,password})});
-      const d=await r.json();
-      if(!r.ok) throw new Error(d.msg||d.error_description||d.message||'Giriş hatası');
-      return d;
-    }
-    async function cloudSignIn(){
-      try{
-        const d=await cloudAuth('token?grant_type=password');
-        cloudSession=d;
-        localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d));
-        localStorage.removeItem(OFFLINE_OPT_KEY);
-        resetRuntimeStateForNewSession(d);
-        render();
-        closeAuthModal();
-        await pullFromCloud(true);
-      }catch(e){ document.getElementById('auth-msg').textContent=e.message; }
-    }
-    async function cloudSignUp(){
-      try{
-        const d=await cloudAuth('signup');
-        if(d.access_token&&d.user){
-          cloudSession=d;
-          localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d));
-          localStorage.removeItem(OFFLINE_OPT_KEY);
-          resetRuntimeStateForNewSession(d);
-          persist();
-          render();
-          closeAuthModal();
-          setSyncUI('online',`Bulut: ${d.user.email}`);
-        } else {
-          document.getElementById('auth-msg').style.color='#8ef2e2';
-          document.getElementById('auth-msg').textContent='E-postanızı doğrulayıp Giriş Yapın.';
-        }
-      }catch(e){ document.getElementById('auth-msg').textContent=e.message; }
-    }
-    function cloudLogout(){
-      if(!confirm('Oturum kapatılsın mı?'))return;
-      clearTimeout(cloudSyncTimer);
-      cloudSession=null;
-      localStorage.removeItem(CLOUD_SESSION_KEY);
-      localStorage.removeItem(getStorageKeyForSession(null));
-      resetRuntimeStateForNewSession(null);
-      render();
-      setSyncUI('offline','Yerel mod (Çıkış yapıldı)');
-      openAuthModal();
-    }
-    async function pullFromCloud(pushIfEmpty=false, retried=false){
-      const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
-      const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
-      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id) return setSyncUI('offline','Yerel mod (Çevrimdışı)');
-      setSyncUI('syncing','Buluttan çekiliyor...');
-      try{
-        const r=await fetch(`${url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data`,{headers:getCloudHeaders()});
-        if(r.status===401&&!retried&&await refreshCloudSession()) return pullFromCloud(pushIfEmpty,true);
-        const rows=await r.json();
-        if(!r.ok) throw new Error(rows?.message||rows?.hint||`HTTP ${r.status}`);
-        if(Array.isArray(rows)&&rows[0]?.data){
-          state=normalizeState(rows[0].data);
-          localStorage.setItem(getStorageKeyForSession(cloudSession),JSON.stringify(state));
-          render();
-        } else {
-          state = makeDefaultState();
-          localStorage.setItem(getStorageKeyForSession(cloudSession),JSON.stringify(state));
-          render();
-          if(pushIfEmpty) await pushToCloud();
-        }
-        setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`);
-      }catch(e){ setSyncUI('offline',`Bulut hatası: ${e.message||'Erişilemedi'}`); }
-    }
-    async function pushToCloud(retried=false){
-      const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
-      const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
-      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id) return;
-      setSyncUI('syncing','Buluta yazılıyor...');
-      try{
-        const r=await fetch(`${url}/rest/v1/user_budgets?on_conflict=user_id`,{
-          method:'POST',
-          headers:{...getCloudHeaders(),'Prefer':'resolution=merge-duplicates,return=minimal'},
-          body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:new Date().toISOString()})
-        });
-        if(r.status===401&&!retried&&await refreshCloudSession()) return pushToCloud(true);
-        if(!r.ok){ const err=await r.json().catch(()=>({})); throw new Error(err?.message||`HTTP ${r.status}`); }
-        setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`);
-      }catch(e){ setSyncUI('offline',`Senkron hatası: ${e.message||'Yazılamadı'}`); }
-    }
-    async function migrateLocalToCloud(){ if(!cloudSession?.access_token) return openAuthModal(); await pushToCloud(); alert('Yerel veriler buluta aktarıldı.'); }
-    async function syncNow(){ if(!cloudSession?.access_token) return openAuthModal(); await pullFromCloud(false); }
-
-    try{ const m=new Blob([JSON.stringify({name:'Aylık Bütçemiz',short_name:'Bütçemiz',start_url:'.',display:'standalone',background_color:'#08232d',theme_color:'#08232d'})],{type:'application/manifest+json'}); document.getElementById('pwa-manifest-link').href=URL.createObjectURL(m); }catch{}
-
-    let desktopEditingTxId = null;
-    function isDesktopLayout() { return window.matchMedia('(min-width: 980px)').matches; }
-    function syncDesktopLayoutClass() {
-      const desk = isDesktopLayout();
-      document.body.classList.toggle('desktop-ready', desk);
-      if (!desk) document.body.classList.remove('desktop-subview', 'desktop-tx-mode', 'desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-account-detail');
-    }
-    function desktopSyncForm() {
-      const p = getActivePeriod();
-      const dockMeta = document.getElementById('dock-period-meta'); if (dockMeta) dockMeta.textContent = p.name;
-      const badge = document.getElementById('dtx-period-badge'); if (badge) badge.textContent = p.name;
-      const opts = p.accounts.map(a => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
-      const fromEl = document.getElementById('dtx-from'), toEl = document.getElementById('dtx-to'), catEl = document.getElementById('dtx-cat');
-      if (!fromEl || !toEl || !catEl) return;
-      const targetFrom = activeAccountId || fromEl.value || (p.accounts[0]?.id || '');
-      fromEl.innerHTML = opts; toEl.innerHTML = opts;
-      if (p.accounts.some(a => a.id === targetFrom)) fromEl.value = targetFrom;
-      catEl.innerHTML = p.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-      const dateEl = document.getElementById('dtx-date'); if (dateEl && !dateEl.value) dateEl.value = formatDateTR(todayISO());
-      ['EXP','INC','TRF'].forEach(x => document.getElementById('dtab-'+x)?.classList.toggle('active', x===mode));
-      const isTrf = mode === 'TRF';
-      document.getElementById('dlbl-to').style.display = isTrf ? 'block' : 'none'; toEl.style.display = isTrf ? 'block' : 'none';
-      document.getElementById('dlbl-cat').style.display = isTrf ? 'none' : 'block'; catEl.style.display = isTrf ? 'none' : 'block';
-    }
-    function desktopSetMode(m) {
-      desktopEditingTxId = null; document.getElementById('dtx-title').textContent = 'YENİ İŞLEM'; document.getElementById('dtx-del-btn').style.display = 'none';
-      setMode(m);
-      if (document.body.classList.contains('desktop-report-mode') || document.body.classList.contains('desktop-settings-menu') || document.body.classList.contains('desktop-settings-detail')) desktopSelectAccounts();
-      desktopSyncForm();
-    }
-    function desktopSaveTx() {
-      const p = getActivePeriod(); const amount = parseFloat(document.getElementById('dtx-amount').value); if (!amount || amount <= 0) return;
-      const isoDate = normalizeISO(document.getElementById('dtx-date').value.trim()); if (!isoDate) { alert('Geçerli bir tarih girin (GG.AA.YYYY).'); return; }
-      const maxSeq = p.txs.reduce((m,x)=>Math.max(m,Number(x.seq||0)),0);
-      const rec = { type: mode, amount, fromId: document.getElementById('dtx-from').value, toId: document.getElementById('dtx-to').value, category: mode === 'TRF' ? 'Transfer' : document.getElementById('dtx-cat').value, note: document.getElementById('dtx-note').value.trim(), isoDate, date: formatDateTR(isoDate) };
-      if (desktopEditingTxId) {
-        const i = p.txs.findIndex(x => x.id === desktopEditingTxId);
-        if (i !== -1) { const prev = p.txs[i]; p.txs[i] = { ...prev, ...rec }; if (prev.isOpeningBalance) { const acc = p.accounts.find(a => a.id === prev.fromId); if (acc) acc.initialBalance = rec.type === 'EXP' ? -rec.amount : rec.amount; } }
-        desktopEditingTxId = null; document.getElementById('dtx-title').textContent = 'YENİ İŞLEM'; document.getElementById('dtx-del-btn').style.display = 'none';
-      } else p.txs.push({ id: uid('tx'), seq: maxSeq + 1, ...rec });
-      document.getElementById('dtx-amount').value = ''; document.getElementById('dtx-note').value = ''; persist(); render();
-    }
-    function desktopDeleteEditing() { if (!desktopEditingTxId) return; const id = desktopEditingTxId; desktopEditingTxId = null; document.getElementById('dtx-title').textContent = 'YENİ İŞLEM'; document.getElementById('dtx-del-btn').style.display = 'none'; deleteTx(id); }
-    function desktopSelectAccounts() { document.body.classList.remove('desktop-tx-mode', 'desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-account-detail'); ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'accounts')); switchView('accounts'); desktopSyncForm(); }
-    function desktopCloseSubView() { document.body.classList.remove('desktop-subview', 'desktop-settings-detail'); if (currentView.startsWith('settings-')) openSettings(); }
-    function desktopSelectView(v) {
-      if (!isDesktopLayout()) { if (v === 'settings') openSettings(); else switchView(v); return; }
-      ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === v));
-      const titles = { tx: 'İşlemler', report: 'Raporlar', settings: 'Ayarlar' };
-      document.getElementById('desktop-side-title').textContent = titles[v] || 'Görünüm';
-      if (v === 'settings') openSettings(); else switchView(v);
-    }
-    window.addEventListener('resize', () => { syncDesktopLayoutClass(); if (isDesktopLayout()) desktopSyncForm(); });
-
-    syncDesktopLayoutClass();
-    render();
-    if(cloudSession?.access_token){
-      pullFromCloud(false);
-    } else {
-      setSyncUI('offline','Oturum bekleniyor');
-      if(localStorage.getItem(OFFLINE_OPT_KEY) !== '1'){
-        openAuthModal();
-      }
-    }
-  </script>
-</body>
-</html>
+    function closeEditAccModal(){ document.getElementById('edit-acc-modal').classList.remove
