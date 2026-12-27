@@ -24,7 +24,7 @@
     .back-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 6px 10px; font-size: 14px; cursor: pointer; }
     .title { font-weight: 700; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sync-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 14px 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; font-size: 12px; }
+    .cloud-status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 10px; font-size: 13px; }
     .future-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 700; background: rgba(224, 169, 56, 0.24); color: #f6cb68; vertical-align: middle; }
     .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; }
     .sync-dot.online { background: var(--green); }
@@ -124,17 +124,6 @@
       <button class="icon-btn" title="Yeni İşlem" onclick="openTx('EXP', activeAccountId)" style="font-size:24px;">+</button>
     </div>
   </header>
-
-  <div class="sync-bar" id="sync-bar">
-    <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-      <span class="sync-dot offline" id="sync-dot"></span>
-      <span id="sync-status-text">Yerel mod (Çevrimdışı)</span>
-    </div>
-    <div style="display:flex;gap:6px;flex-shrink:0;">
-      <button class="mini-btn" id="btn-sync-now" onclick="syncNow()">Senkron</button>
-      <button class="mini-btn" id="btn-auth-toggle" onclick="openAuthModal()">Giriş</button>
-    </div>
-  </div>
 
   <div id="view-accounts">
     <div class="period-card">
@@ -312,6 +301,13 @@
     </div>
     <div class="acc-add-box" style="margin-top:0;">
       <div class="modal-title" style="margin-bottom:6px;">Bulut Hesabı ve Senkronizasyon</div>
+      <div class="cloud-status-row">
+        <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          <span class="sync-dot offline" id="sync-dot"></span>
+          <span id="sync-status-text">Yerel mod (Çevrimdışı)</span>
+        </div>
+        <button class="mini-btn" id="btn-sync-now" onclick="syncNow()">Senkron</button>
+      </div>
       <div class="row-sub" id="cloud-account-info" style="margin-bottom:10px;">Henüz bulut oturumu açık değil (Yerel mod).</div>
       <button class="data-action-btn" id="btn-auth-settings" onclick="openAuthModal()"><span>Hesap Giriş / Kayıt</span><span class="row-sub">E-posta ve şifre</span></button>
       <button class="data-action-btn" onclick="migrateLocalToCloud()"><span>Yerel Veriyi Buluta Aktar</span><span class="row-sub">Mevcut kayıtları hesaba yaz</span></button>
@@ -940,11 +936,11 @@
     function resetDemo(){ const p=getActivePeriod(); if(!confirm(`"${p.name}" dönemindeki işlemler ve başlangıç bakiyeleri sıfırlansın mı?`))return; p.accounts=structuredClone(DEFAULT_ACCOUNTS); p.categories=[...DEFAULT_CATEGORIES]; p.txs=[]; persist(); switchView('accounts'); render(); }
 
     function setSyncUI(st,txt){
-      document.getElementById('sync-dot').className='sync-dot '+st;
-      document.getElementById('sync-status-text').textContent=txt;
+      const dot=document.getElementById('sync-dot');
+      if(dot) dot.className='sync-dot '+st;
+      const statusText=document.getElementById('sync-status-text');
+      if(statusText) statusText.textContent=txt;
       const ok=Boolean(cloudSession?.access_token);
-      const authBtn=document.getElementById('btn-auth-toggle');
-      if(authBtn) authBtn.style.display=ok?'none':'inline-block';
       const authSettingsBtn=document.getElementById('btn-auth-settings');
       if(authSettingsBtn) authSettingsBtn.style.display=ok?'none':'flex';
       const lo=document.getElementById('btn-logout-settings');
