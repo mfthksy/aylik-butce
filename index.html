@@ -311,17 +311,17 @@
     </div>
   </div>
 
-  <div class="auth-overlay" id="auth-modal" onclick="if(event.target===this)closeAuthModal()">
+  <div class="auth-overlay" id="auth-modal" onclick="if(event.target===this&&cloudSession?.access_token)closeAuthModal()">
     <div class="auth-card">
       <div class="modal-title">Bulut Defter Girişi</div>
-      <div class="cfg-note">Hem telefondan hem bilgisayardan aynı e-posta ve şifre ile giriş yapın.</div>
+      <div class="cfg-note" id="auth-note">Hem telefondan hem bilgisayardan aynı e-posta ve şifre ile giriş yapın.</div>
       <label class="fld">E-posta</label><input id="sb-email" type="email" placeholder="ornek@mail.com" />
       <label class="fld">Şifre</label><input id="sb-password" type="password" placeholder="••••••••" />
       <div class="auth-row-btns">
         <button class="action save" style="margin-bottom:0;" onclick="cloudSignIn()">GİRİŞ YAP</button>
         <button class="action" style="background:var(--panel-2);margin-bottom:0;" onclick="cloudSignUp()">KAYIT OL</button>
       </div>
-      <button class="action" style="background:transparent;margin-top:8px;margin-bottom:0;" onclick="closeAuthModal()">Çevrimdışı Devam Et</button>
+      <button class="action" style="background:transparent;margin-top:8px;margin-bottom:0;" id="btn-offline-continue" onclick="continueOffline()">Çevrimdışı Devam Et</button>
       <div class="row-sub" id="auth-msg" style="margin-top:8px;color:#ff9c9c;"></div>
     </div>
   </div>
@@ -337,6 +337,7 @@
     const STORAGE_KEY = 'aylik_butcemiz_v15';
     const CLOUD_CFG_KEY = 'aylik_butcemiz_cloud_cfg_v1';
     const CLOUD_SESSION_KEY = 'aylik_butcemiz_cloud_session_v1';
+    const OFFLINE_OPT_KEY = 'aylik_butcemiz_offline_opt_v1';
     const DEFAULT_CLOUD_CFG = {
       url: 'https://idshhkphxlhudegjnlyn.supabase.co',
       key: 'sb_publishable_ISjG1H108kJ7be11roDbcQ_nw5x6CdP'
@@ -376,7 +377,10 @@
     function pushNavTrap() { try { history.pushState({ appGuard: true, view: currentView }, '', location.href); historyReady = true; } catch {} }
     function closeTopModal() {
       const auth = document.getElementById('auth-modal');
-      if (auth && auth.classList.contains('open')) { closeAuthModal(); return true; }
+      if (auth && auth.classList.contains('open')) {
+        if (cloudSession?.access_token) { closeAuthModal(); return true; }
+        return false;
+      }
       if (document.getElementById('modal').classList.contains('open')) { closeModal(); return true; }
       if (document.getElementById('init-modal').classList.contains('open')) { closeInitModal(); return true; }
       if (document.getElementById('edit-acc-modal').classList.contains('open')) { closeEditAccModal(); return true; }
@@ -549,8 +553,9 @@
     function resetDemo(){ if(!confirm('Sıfırlansın mı?'))return; state=structuredClone(DEFAULT_STATE); persist(); switchView('accounts'); render(); }
 
     function setSyncUI(st,txt){ document.getElementById('sync-dot').className='sync-dot '+st; document.getElementById('sync-status-text').textContent=txt; const ok=Boolean(cloudSession?.access_token); document.getElementById('btn-auth-toggle').textContent=ok?'Hesap':'Giriş'; const lo=document.getElementById('btn-logout-settings'); if(lo) lo.style.display=ok?'flex':'none'; const ci=document.getElementById('cloud-account-info'); if(ci) ci.textContent=ok?`Bağlı hesap: ${cloudSession.user?.email||''}`:'Henüz bulut oturumu açık değil (Yerel mod).'; }
-    function openAuthModal(){ document.getElementById('sb-email').value=cloudCfg.email||cloudSession?.user?.email||''; document.getElementById('sb-password').value=''; document.getElementById('auth-msg').textContent=''; document.getElementById('auth-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function openAuthModal(){ document.getElementById('sb-email').value=cloudCfg.email||cloudSession?.user?.email||''; document.getElementById('sb-password').value=''; document.getElementById('auth-msg').textContent=''; document.getElementById('auth-note').textContent='Hem telefondan hem bilgisayardan aynı e-posta ve şifre ile giriş yapın.'; document.getElementById('auth-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeAuthModal(){ document.getElementById('auth-modal').classList.remove('open'); }
+    function continueOffline(){ localStorage.setItem(OFFLINE_OPT_KEY,'1'); closeAuthModal(); setSyncUI('offline','Yerel mod (Çevrimdışı)'); }
     async function cloudAuth(ep){
       const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
       const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
@@ -565,9 +570,9 @@
       if(!r.ok) throw new Error(d.msg||d.error_description||'Giriş hatası');
       return d;
     }
-    async function cloudSignIn(){ try{ const d=await cloudAuth('token?grant_type=password'); cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); closeAuthModal(); await pullFromCloud(true); }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
-    async function cloudSignUp(){ try{ const d=await cloudAuth('signup'); if(d.access_token&&d.user){ cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); await pushToCloud(); closeAuthModal(); setSyncUI('online',`Bulut: ${d.user.email}`); } else { document.getElementById('auth-msg').style.color='#8ef2e2'; document.getElementById('auth-msg').textContent='E-postanızı doğrulayıp Giriş Yapın.'; } }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
-    function cloudLogout(){ if(!confirm('Çıkış yapılsın mı?'))return; cloudSession=null; localStorage.removeItem(CLOUD_SESSION_KEY); setSyncUI('offline','Yerel mod (Çıkış yapıldı)'); }
+    async function cloudSignIn(){ try{ const d=await cloudAuth('token?grant_type=password'); cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); localStorage.removeItem(OFFLINE_OPT_KEY); closeAuthModal(); await pullFromCloud(true); }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
+    async function cloudSignUp(){ try{ const d=await cloudAuth('signup'); if(d.access_token&&d.user){ cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); localStorage.removeItem(OFFLINE_OPT_KEY); await pushToCloud(); closeAuthModal(); setSyncUI('online',`Bulut: ${d.user.email}`); } else { document.getElementById('auth-msg').style.color='#8ef2e2'; document.getElementById('auth-msg').textContent='E-postanızı doğrulayıp Giriş Yapın.'; } }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
+    function cloudLogout(){ if(!confirm('Çıkış yapılsın mı?'))return; cloudSession=null; localStorage.removeItem(CLOUD_SESSION_KEY); setSyncUI('offline','Yerel mod (Çıkış yapıldı)'); openAuthModal(); }
     async function pullFromCloud(pushIfEmpty=false){ const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,''); const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim(); if(!url||!key||!cloudSession?.access_token) return setSyncUI('offline','Yerel mod (Çevrimdışı)'); setSyncUI('syncing','Buluttan çekiliyor...'); try{ const r=await fetch(`${url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data`,{headers:{'apikey':key,'Authorization':`Bearer ${cloudSession.access_token}`}}); const rows=await r.json(); if(Array.isArray(rows)&&rows[0]?.data){ state=rows[0].data; localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); render(); } else if(pushIfEmpty) await pushToCloud(); setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`); }catch{ setSyncUI('offline','Bulut erişilemedi (Yerel)'); } }
     async function pushToCloud(){ const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,''); const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim(); if(!url||!key||!cloudSession?.access_token) return; setSyncUI('syncing','Buluta yazılıyor...'); try{ const r=await fetch(`${url}/rest/v1/user_budgets?on_conflict=user_id`,{method:'POST',headers:{'Content-Type':'application/json','apikey':key,'Authorization':`Bearer ${cloudSession.access_token}`,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:new Date().toISOString()})}); if(!r.ok) throw 0; setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`); }catch{ setSyncUI('offline','Senkron bekleyen (Yerel)'); } }
     async function migrateLocalToCloud(){ if(!cloudSession?.access_token) return openAuthModal(); await pushToCloud(); alert('Yerel veriler buluta aktarıldı.'); }
@@ -575,8 +580,15 @@
 
     try{ const m=new Blob([JSON.stringify({name:'Aylık Bütçemiz',short_name:'Bütçemiz',start_url:'.',display:'standalone',background_color:'#08232d',theme_color:'#08232d'})],{type:'application/manifest+json'}); document.getElementById('pwa-manifest-link').href=URL.createObjectURL(m); }catch{}
 
-    if(cloudSession?.access_token) pullFromCloud(false); else setSyncUI('offline','Yerel mod (Çevrimdışı)');
     render();
+    if(cloudSession?.access_token){
+      pullFromCloud(false);
+    } else {
+      setSyncUI('offline','Oturum bekleniyor');
+      if(localStorage.getItem(OFFLINE_OPT_KEY) !== '1'){
+        openAuthModal();
+      }
+    }
   </script>
 </body>
 </html>
