@@ -77,7 +77,11 @@
     .mini-btn.del { color: #ff8080; border-color: rgba(217,75,75,0.35); }
     .acc-detail-card { margin: 14px; background: var(--panel); border-radius: 14px; padding: 16px; border: 1px solid var(--border); }
     .acc-detail-bal { font-size: 26px; font-weight: 700; margin: 6px 0 4px; }
-    .init-bar { display: flex; justify-content: space-between; align-items: center; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin: 10px 0 12px; font-size: 12px; }
+    .init-bar { display: flex; justify-content: space-between; align-items: center; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin: 10px 0 12px; font-size: 12px; gap: 8px; }
+    .opening-row { display: flex; flex-direction: column; gap: 6px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+    .opening-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+    .opening-row-controls { display: flex; align-items: center; gap: 8px; }
+    .opening-row-controls input { flex: 1; margin: 0; padding: 8px 10px; font-size: 14px; text-align: right; }
     .settings-card-box { background: var(--panel); margin: 14px; border-radius: 14px; border: 1px solid var(--border); overflow: hidden; }
     .settings-menu-item { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px; cursor: pointer; border-top: 1px solid var(--border); }
     .settings-menu-item:first-child { border-top: none; }
@@ -269,7 +273,7 @@
   <div id="view-settings" style="display:none;">
     <div class="settings-card-box">
       <div class="settings-menu-item" onclick="openSettingsPeriods()">
-        <div><div class="settings-menu-title">Dönem Yönetimi (Ekstre Paketleri)</div><div class="row-sub" id="set-per-sub">Dönemi kapat, devret, adını düzenle veya devri yansıt</div></div>
+        <div><div class="settings-menu-title">Dönem Yönetimi</div><div class="row-sub" id="set-per-sub">Dönem ekle, sırala, aç/kapat ve başlangıç devri yap</div></div>
         <span style="color:var(--muted);font-size:20px;">›</span>
       </div>
       <div class="settings-menu-item" onclick="openSettingsCategories()">
@@ -292,27 +296,38 @@
       <label class="fld" for="settings-period-select">Aktif Dönemi Seç</label>
       <select id="settings-period-select" style="margin-bottom:0;" onchange="switchPeriod(this.value)"></select>
     </div>
+
     <div class="acc-add-box">
-      <div class="modal-title" style="margin-bottom:6px;">Yeni Dönem Aç ve Bakiyeleri Devret</div>
-      <div class="cfg-note">Mevcut dönemi paket olarak kapatır (kayıtları saklar), tüm hesapların kapanış bakiyesini yeni dönemin başlangıç bakiyesi yapar ve yeni dönemi açar. Kapanış tarihi otomatik bugünün tarihi alınır.</div>
-      <label class="fld">Yeni Dönem Adı</label>
-      <input id="new-period-name" type="text" placeholder="Örn: Şubat 2027 Ekstre" />
-      <button class="action save" style="margin-bottom:0;" onclick="closeAndRollPeriod()">Dönemi Kapat ve Yeni Döneme Devret</button>
+      <div class="modal-title" style="margin-bottom:6px;">Yeni Dönem Ekle</div>
+      <label class="fld">Dönem Adı</label>
+      <input id="new-period-name" type="text" placeholder="Örn: Aralık 2026" />
+      <label class="fld">Eklenecek Yer</label>
+      <select id="new-period-pos">
+        <option value="end">Listenin sonuna ekle</option>
+        <option value="start">Listenin başına ekle</option>
+      </select>
+      <button class="action save" style="margin-bottom:0;" onclick="addPeriodSimple()">Yeni Dönem Ekle</button>
     </div>
+
     <div class="acc-add-box">
-      <div class="modal-title" style="margin-bottom:6px;">Önceki Dönem Ekle</div>
-      <div class="cfg-note">Mevcut en eski dönemin önüne yeni dönem ekler; elle girdiğin işlemleri silmez. İstersen kapanış/başlangıç bakiyelerini otomatik alıp hesap bazında elle düzeltebilirsin.</div>
-      <label class="fld">Önceki Dönem Adı</label>
-      <input id="prev-period-name" type="text" placeholder="Örn: Aralık 2026 Dönemi" />
-      <div style="display:flex;gap:8px;margin-bottom:10px;">
-        <button class="mini-btn" style="flex:1;padding:10px;font-size:12px;" onclick="fillPrevPeriodBalancesFromRef()">Önceki Kapanışı Otomatik Al</button>
-        <button class="mini-btn" style="padding:10px;font-size:12px;" onclick="clearPrevPeriodDraft()">Sıfırla</button>
+      <div class="modal-title" style="margin-bottom:6px;">Hesap Başlangıcı Ekle / Güncelle</div>
+      <div class="cfg-note">Hangi dönemin son halinin hangi dönemin başlangıcı olacağını seç. Her satırda kaynak dönemin son durumu referans görünür; <strong>Ekle</strong> ile kutuya aktarabilir veya elle yazabilirsin.</div>
+      <div class="filter-grid-2">
+        <div>
+          <label class="fld">Kaynak Dönem (Son Durum)</label>
+          <select id="carry-src-period" onchange="syncCarryDraftFromTarget()"></select>
+        </div>
+        <div>
+          <label class="fld">Hedef Dönem (Başlangıç)</label>
+          <select id="carry-dst-period" onchange="syncCarryDraftFromTarget()"></select>
+        </div>
       </div>
-      <div id="prev-acc-draft-list" style="margin-bottom:10px;"></div>
-      <button class="action" style="background:var(--panel-2);margin-bottom:0;" onclick="addPreviousPeriod()">Önceki Dönemi Başa Ekle</button>
+      <div id="carry-accounts-list"></div>
+      <button class="action save" style="margin-bottom:0;" onclick="applyCarryToTarget()">Başlangıç Bakiyelerini Uygula</button>
     </div>
+
     <div class="section">
-      <div class="group-hdr"><span>DÖNEM PAKETLERİ</span><span id="per-count">0 dönem</span></div>
+      <div class="group-hdr"><span>DÖNEMLER (SIRALAMA: ESKİ → YENİ)</span><span id="per-count">0 dönem</span></div>
       <div id="periods-list"></div>
     </div>
   </div>
@@ -489,7 +504,6 @@
             id: pId,
             name: 'Aralık 2026 Ekstre',
             closed: false,
-            closedAt: '',
             accounts: structuredClone(DEFAULT_ACCOUNTS),
             categories: [...DEFAULT_CATEGORIES],
             txs: []
@@ -505,7 +519,6 @@
           id: p.id || `p_${idx}_${Date.now()}`,
           name: p.name || `Dönem ${idx + 1}`,
           closed: Boolean(p.closed),
-          closedAt: p.closedAt || '',
           accounts: Array.isArray(p.accounts) && p.accounts.length ? p.accounts : structuredClone(DEFAULT_ACCOUNTS),
           categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
           txs: Array.isArray(p.txs) ? p.txs : []
@@ -521,7 +534,6 @@
             id: pId,
             name: 'Mevcut Dönem',
             closed: false,
-            closedAt: '',
             accounts: Array.isArray(rawObj.accounts) && rawObj.accounts.length ? rawObj.accounts : structuredClone(DEFAULT_ACCOUNTS),
             categories: Array.isArray(rawObj.categories) && rawObj.categories.length ? rawObj.categories : [...DEFAULT_CATEGORIES],
             txs: Array.isArray(rawObj.txs) ? rawObj.txs : []
@@ -533,7 +545,7 @@
     let state = loadState();
     let mode = 'EXP', reportMode = 'EXP', currentView = 'accounts', activeAccountId = null;
     let editingTxId = null, editingInitAccId = null, editingAccId = null, editingPeriodId = null;
-    let prevPeriodDraftBalances = null;
+    let carryDraftMap = {};
     let filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL' };
     const savedCfg = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}') || {};
     let cloudCfg = {
@@ -760,7 +772,7 @@
     function renderPeriodLabel() {
       const p = getActivePeriod();
       const status = p.closed ? 'KAPALI' : 'AÇIK';
-      document.getElementById('period-card-label').textContent = `${p.name} • ${status}${p.closed && p.closedAt ? ' (' + formatDateTR(p.closedAt) + ')' : ''}`;
+      document.getElementById('period-card-label').textContent = `${p.name} • ${status}`;
     }
 
     function switchPeriod(periodId) {
@@ -797,182 +809,145 @@
       render();
     }
 
-    function propagateCarryForward(fromPeriodId) {
-      const idx = state.periods.findIndex(p => p.id === fromPeriodId);
-      if (idx === -1 || idx >= state.periods.length - 1) return alert('Sonraki dönem bulunamadı.');
-      const src = state.periods[idx];
-      const dst = state.periods[idx + 1];
-      if (!confirm(`"${src.name}" kapanış bakiyeleri "${dst.name}" başlangıç bakiyelerine eşitlensin mi?`)) return;
-      for (const acc of dst.accounts) {
-        const closing = calcPeriodAccountBalance(src, acc.id);
-        acc.initialBalance = closing;
-        dst.txs = dst.txs.filter(t => !(t.isOpeningBalance && t.fromId === acc.id));
-        if (closing !== 0) {
-          dst.txs.push({
-            id: 'open_' + acc.id + '_' + dst.id,
-            seq: 0,
-            type: closing >= 0 ? 'INC' : 'EXP',
-            amount: Math.abs(closing),
-            fromId: acc.id,
-            toId: acc.id,
-            category: 'NAKİT',
-            note: `${src.name} devir`,
-            isoDate: src.closedAt || todayISO(),
-            date: formatDateTR(src.closedAt || todayISO()),
-            isOpeningBalance: true
-          });
-        }
-      }
-      persist();
-      render();
-      alert('Devir zinciri güncellendi.');
-    }
-
-    function closeAndRollPeriod() {
-      const cur = getActivePeriod();
+    function addPeriodSimple() {
+      const ref = getActivePeriod();
       const nameInput = document.getElementById('new-period-name');
-      const nextName = (nameInput.value || '').trim() || `Dönem ${state.periods.length + 1}`;
-      const closeDate = todayISO();
-      if (!confirm(`"${cur.name}" kapatılıp bakiyeler "${nextName}" dönemine devredilsin mi?`)) return;
-
-      cur.closed = true;
-      cur.closedAt = closeDate;
-
-      const nextId = 'p_' + Date.now();
-      const nextAccounts = cur.accounts.map(a => ({ ...a, initialBalance: calcPeriodAccountBalance(cur, a.id) }));
-      const nextTxs = [];
-      for (const a of nextAccounts) {
-        if (a.initialBalance !== 0) {
-          nextTxs.push({
-            id: 'open_' + a.id + '_' + nextId,
-            seq: 0,
-            type: a.initialBalance >= 0 ? 'INC' : 'EXP',
-            amount: Math.abs(a.initialBalance),
-            fromId: a.id,
-            toId: a.id,
-            category: 'NAKİT',
-            note: `${cur.name} devir`,
-            isoDate: closeDate,
-            date: formatDateTR(closeDate),
-            isOpeningBalance: true
-          });
-        }
-      }
-
-      state.periods.push({
-        id: nextId,
-        name: nextName,
+      const posSel = document.getElementById('new-period-pos');
+      const name = (nameInput?.value || '').trim() || `Dönem ${state.periods.length + 1}`;
+      const newId = 'p_' + Date.now();
+      const newPeriod = {
+        id: newId,
+        name,
         closed: false,
-        closedAt: '',
-        accounts: nextAccounts,
-        categories: [...cur.categories],
-        txs: nextTxs
-      });
-      state.activePeriodId = nextId;
+        accounts: ref.accounts.map(a => ({ ...a, initialBalance: 0 })),
+        categories: [...ref.categories],
+        txs: []
+      };
+      if (posSel?.value === 'start') state.periods.unshift(newPeriod);
+      else state.periods.push(newPeriod);
       nameInput.value = '';
       persist();
-      switchView('accounts');
       render();
-      alert(`"${nextName}" açıldı ve devir tamamlandı.`);
     }
 
-    function ensurePrevPeriodDraft() {
-      const first = state.periods[0];
-      if (!first) return;
-      if (!prevPeriodDraftBalances) {
-        prevPeriodDraftBalances = {};
-        for (const a of first.accounts) prevPeriodDraftBalances[a.id] = 0;
+    function movePeriod(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= state.periods.length) return;
+      const tmp = state.periods[index];
+      state.periods[index] = state.periods[target];
+      state.periods[target] = tmp;
+      persist();
+      render();
+    }
+
+    function syncCarryDraftFromTarget() {
+      const dstId = document.getElementById('carry-dst-period')?.value;
+      const dst = state.periods.find(p => p.id === dstId);
+      if (!dst) return;
+      carryDraftMap = {};
+      for (const a of dst.accounts) {
+        carryDraftMap[a.id] = Number(a.initialBalance || 0);
       }
-      const box = document.getElementById('prev-acc-draft-list');
+      renderCarryAccountsList();
+    }
+
+    function renderCarrySelectors() {
+      const srcSel = document.getElementById('carry-src-period');
+      const dstSel = document.getElementById('carry-dst-period');
+      if (!srcSel || !dstSel) return;
+      const opts = state.periods.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+      const prevSrc = srcSel.value;
+      const prevDst = dstSel.value;
+      srcSel.innerHTML = opts;
+      dstSel.innerHTML = opts;
+
+      const activeIdx = Math.max(0, state.periods.findIndex(p => p.id === state.activePeriodId));
+      if (state.periods.some(p => p.id === prevSrc)) srcSel.value = prevSrc;
+      else srcSel.value = state.periods[Math.max(0, activeIdx - 1)].id;
+
+      if (state.periods.some(p => p.id === prevDst)) dstSel.value = prevDst;
+      else dstSel.value = state.periods[activeIdx].id;
+
+      const dst = state.periods.find(p => p.id === dstSel.value);
+      if (dst) {
+        carryDraftMap = {};
+        for (const a of dst.accounts) carryDraftMap[a.id] = Number(a.initialBalance || 0);
+      }
+      renderCarryAccountsList();
+    }
+
+    function renderCarryAccountsList() {
+      const srcId = document.getElementById('carry-src-period')?.value;
+      const dstId = document.getElementById('carry-dst-period')?.value;
+      const box = document.getElementById('carry-accounts-list');
       if (!box) return;
-      box.innerHTML = first.accounts.map(a => {
-        const val = Number(prevPeriodDraftBalances[a.id] ?? 0);
-        return `<div class="init-bar" style="margin:0 0 6px;gap:8px;">
-          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(a.name)}</span>
-          <input type="number" step="0.01" value="${val}" style="width:128px;margin:0;padding:6px 8px;font-size:13px;text-align:right;" onchange="setPrevDraftBalance('${a.id}', this.value)" />
+      const src = state.periods.find(p => p.id === srcId);
+      const dst = state.periods.find(p => p.id === dstId);
+      if (!src || !dst) return;
+
+      box.innerHTML = dst.accounts.map(a => {
+        const srcAcc = src.accounts.find(x => x.id === a.id) || src.accounts.find(x => x.name === a.name);
+        const refBal = srcAcc ? calcPeriodAccountBalance(src, srcAcc.id) : 0;
+        const draftVal = Number(carryDraftMap[a.id] ?? a.initialBalance ?? 0);
+        return `<div class="opening-row">
+          <div class="opening-row-top">
+            <strong>${escapeHtml(a.name)}</strong>
+            <span class="row-sub" style="margin:0;">${escapeHtml(src.name)} sonu: <strong>${fmt(refBal)}</strong></span>
+          </div>
+          <div class="opening-row-controls">
+            <input type="number" step="0.01" value="${draftVal}" onchange="setCarryDraft('${a.id}', this.value)" />
+            <button class="mini-btn" onclick="takeRefBalance('${a.id}', ${refBal})">Ekle</button>
+          </div>
         </div>`;
       }).join('');
     }
 
-    function setPrevDraftBalance(accId, rawVal) {
-      if (!prevPeriodDraftBalances) prevPeriodDraftBalances = {};
+    function setCarryDraft(accId, rawVal) {
       const num = parseFloat(rawVal);
-      prevPeriodDraftBalances[accId] = Number.isFinite(num) ? num : 0;
+      carryDraftMap[accId] = Number.isFinite(num) ? num : 0;
     }
 
-    function fillPrevPeriodBalancesFromRef() {
-      const first = state.periods[0];
-      if (!first) return;
-      prevPeriodDraftBalances = {};
-      for (const a of first.accounts) {
-        prevPeriodDraftBalances[a.id] = Number(a.initialBalance || 0);
-      }
-      ensurePrevPeriodDraft();
+    function takeRefBalance(accId, refBal) {
+      carryDraftMap[accId] = Number(refBal || 0);
+      renderCarryAccountsList();
     }
 
-    function clearPrevPeriodDraft() {
-      const first = state.periods[0];
-      if (!first) return;
-      prevPeriodDraftBalances = {};
-      for (const a of first.accounts) prevPeriodDraftBalances[a.id] = 0;
-      ensurePrevPeriodDraft();
-    }
+    function applyCarryToTarget() {
+      const srcId = document.getElementById('carry-src-period')?.value;
+      const dstId = document.getElementById('carry-dst-period')?.value;
+      const src = state.periods.find(p => p.id === srcId);
+      const dst = state.periods.find(p => p.id === dstId);
+      if (!dst) return;
 
-    function addPreviousPeriod() {
-      const first = state.periods[0];
-      if (!first) return;
-      ensurePrevPeriodDraft();
-      const input = document.getElementById('prev-period-name');
-      const name = (input?.value || '').trim() || `Önceki Dönem ${state.periods.length + 1}`;
-      const newId = 'p_prev_' + Date.now();
-      const refDate = todayISO();
-
-      const prevAccounts = first.accounts.map(a => ({
-        ...a,
-        initialBalance: Number(prevPeriodDraftBalances?.[a.id] ?? 0)
-      }));
-
-      const prevTxs = [];
-      for (const a of prevAccounts) {
-        if (a.initialBalance !== 0) {
-          prevTxs.push({
-            id: 'open_' + a.id + '_' + newId,
+      for (const a of dst.accounts) {
+        const val = Number(carryDraftMap[a.id] ?? 0);
+        a.initialBalance = val;
+        dst.txs = dst.txs.filter(t => !(t.isOpeningBalance && t.fromId === a.id));
+        if (val !== 0) {
+          dst.txs.push({
+            id: 'open_' + a.id + '_' + dst.id,
             seq: 0,
-            type: a.initialBalance >= 0 ? 'INC' : 'EXP',
-            amount: Math.abs(a.initialBalance),
+            type: val >= 0 ? 'INC' : 'EXP',
+            amount: Math.abs(val),
             fromId: a.id,
             toId: a.id,
             category: 'NAKİT',
-            note: 'Önceki dönem başlangıç (elle/otomatik)',
-            isoDate: refDate,
-            date: formatDateTR(refDate),
+            note: src ? `${src.name} devir` : 'Başlangıç bakiyesi',
+            isoDate: todayISO(),
+            date: formatDateTR(todayISO()),
             isOpeningBalance: true
           });
         }
       }
-
-      state.periods.unshift({
-        id: newId,
-        name,
-        closed: true,
-        closedAt: refDate,
-        accounts: prevAccounts,
-        categories: [...first.categories],
-        txs: prevTxs
-      });
-
-      if (input) input.value = '';
-      prevPeriodDraftBalances = null;
       persist();
       render();
-      alert(`"${name}" başa eklendi. Hesap detayından başlangıç bakiyesini dilediğin zaman elle düzeltebilirsin.`);
+      alert(`"${dst.name}" başlangıç bakiyeleri güncellendi.`);
     }
 
     function togglePeriodClosed(periodId) {
       const per = state.periods.find(p => p.id === periodId);
       if (!per) return;
       per.closed = !per.closed;
-      if (!per.closed) per.closedAt = '';
       persist();
       renderPeriods();
       renderPeriodLabel();
@@ -991,17 +966,15 @@
     function renderPeriods() {
       const perSel = document.getElementById('settings-period-select');
       if (perSel) {
-        perSel.innerHTML = state.periods.slice().reverse().map(per => `<option value="${per.id}">${escapeHtml(per.name)}${per.closed ? ' (Kapalı)' : ''}</option>`).join('');
+        perSel.innerHTML = state.periods.map(per => `<option value="${per.id}">${escapeHtml(per.name)}${per.closed ? ' (Kapalı)' : ''}</option>`).join('');
         perSel.value = state.activePeriodId;
       }
-      ensurePrevPeriodDraft();
+      renderCarrySelectors();
       document.getElementById('per-count').textContent = `${state.periods.length} dönem`;
-      document.getElementById('periods-list').innerHTML = state.periods.slice().reverse().map((per, revIdx) => {
-        const realIdx = state.periods.length - 1 - revIdx;
+      document.getElementById('periods-list').innerHTML = state.periods.map((per, idx) => {
         const isActive = per.id === state.activePeriodId;
-        const hasNext = realIdx < state.periods.length - 1;
         const totalBal = per.accounts.reduce((s, a) => s + calcPeriodAccountBalance(per, a.id), 0);
-        return `<div class="row"><div class="row-main"><div>${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${per.closed ? 'Kapalı' : 'Açık'} • ${per.txs.length} işlem • Toplam: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="switchPeriod('${per.id}');switchView('accounts');">Aç</button><button class="mini-btn" onclick="openEditPeriodModal('${per.id}')">Adını Düzenle</button><button class="mini-btn" onclick="togglePeriodClosed('${per.id}')">${per.closed ? 'Kilidi Aç' : 'Kapat'}</button>${hasNext ? `<button class="mini-btn" onclick="propagateCarryForward('${per.id}')">Sonrakine Devret</button>` : ''}<button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
+        return `<div class="row"><div class="row-main"><div>${idx + 1}. ${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${per.closed ? 'Kapalı' : 'Açık'} • ${per.txs.length} işlem • Son Durum: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="movePeriod(${idx},-1)">↑</button><button class="mini-btn" onclick="movePeriod(${idx},1)">↓</button><button class="mini-btn" onclick="switchPeriod('${per.id}');switchView('accounts');">Aç</button><button class="mini-btn" onclick="openEditPeriodModal('${per.id}')">Adını Düzenle</button><button class="mini-btn" onclick="togglePeriodClosed('${per.id}')">${per.closed ? 'Aç' : 'Kapat'}</button><button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
       }).join('');
     }
 
@@ -1043,7 +1016,7 @@
       } else sumBar.classList.remove('open');
       document.getElementById('all-tx-count').textContent = `${filtered.length} kayıt`;
       document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t=>buildTxRowHtml(t)).join('') : '<div class="row"><div class="row-sub">Bu dönemde kayıt yok.</div></div>';
-      document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Kapat / Devret / Düzenle`;
+      document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Sırala / Aç-Kapat / Devret`;
       document.getElementById('set-cat-sub').textContent = `${p.categories.length} kategori • Ekle / Çıkar`;
       document.getElementById('set-acc-sub').textContent = `${p.accounts.length} hesap • Ekle / Düzenle / Kaldır`;
       if (currentView==='account-detail' && activeAccountId) renderAccountDetail(activeAccountId);
