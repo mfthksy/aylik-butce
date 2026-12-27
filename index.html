@@ -273,7 +273,7 @@
   <div id="view-settings" style="display:none;">
     <div class="settings-card-box">
       <div class="settings-menu-item" onclick="openSettingsPeriods()">
-        <div><div class="settings-menu-title">Dönem Yönetimi</div><div class="row-sub" id="set-per-sub">Dönem ekle, sırala, aç/kapat ve başlangıç devri yap</div></div>
+        <div><div class="settings-menu-title">Dönem Yönetimi</div><div class="row-sub" id="set-per-sub">Dönem ekle, sırala, aktif seç ve başlangıç devri yap</div></div>
         <span style="color:var(--muted);font-size:20px;">›</span>
       </div>
       <div class="settings-menu-item" onclick="openSettingsCategories()">
@@ -293,7 +293,7 @@
 
   <div id="view-settings-periods" style="display:none;">
     <div class="acc-add-box" style="margin-bottom:12px;">
-      <label class="fld" for="settings-period-select">Aktif Dönemi Seç</label>
+      <label class="fld" for="settings-period-select">Aktif Dönemi Seç (Seçilen Açık, Diğerleri Kapalı)</label>
       <select id="settings-period-select" style="margin-bottom:0;" onchange="switchPeriod(this.value)"></select>
     </div>
 
@@ -524,6 +524,7 @@
           txs: Array.isArray(p.txs) ? p.txs : []
         }));
         const activePeriodId = periods.some(p => p.id === rawObj.activePeriodId) ? rawObj.activePeriodId : periods[periods.length - 1].id;
+        periods.forEach(p => { p.closed = p.id !== activePeriodId; });
         return { activePeriodId, periods };
       }
       const pId = 'p_legacy_' + Date.now();
@@ -771,13 +772,13 @@
 
     function renderPeriodLabel() {
       const p = getActivePeriod();
-      const status = p.closed ? 'KAPALI' : 'AÇIK';
-      document.getElementById('period-card-label').textContent = `${p.name} • ${status}`;
+      document.getElementById('period-card-label').textContent = `${p.name} • AÇIK`;
     }
 
     function switchPeriod(periodId) {
       if (!state.periods.some(p => p.id === periodId)) return;
       state.activePeriodId = periodId;
+      state.periods.forEach(p => { p.closed = p.id !== periodId; });
       activeAccountId = null;
       filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' };
       persist();
@@ -818,7 +819,7 @@
       const newPeriod = {
         id: newId,
         name,
-        closed: false,
+        closed: true,
         accounts: ref.accounts.map(a => ({ ...a, initialBalance: 0 })),
         categories: [...ref.categories],
         txs: []
@@ -944,21 +945,13 @@
       alert(`"${dst.name}" başlangıç bakiyeleri güncellendi.`);
     }
 
-    function togglePeriodClosed(periodId) {
-      const per = state.periods.find(p => p.id === periodId);
-      if (!per) return;
-      per.closed = !per.closed;
-      persist();
-      renderPeriods();
-      renderPeriodLabel();
-    }
-
     function deletePeriod(periodId) {
       if (state.periods.length <= 1) return alert('En az bir dönem kalmalıdır.');
       const per = state.periods.find(p => p.id === periodId);
       if (!per || !confirm(`"${per.name}" paketi kalıcı olarak silinsin mi?`)) return;
       state.periods = state.periods.filter(p => p.id !== periodId);
       if (state.activePeriodId === periodId) state.activePeriodId = state.periods[state.periods.length - 1].id;
+      state.periods.forEach(p => { p.closed = p.id !== state.activePeriodId; });
       persist();
       render();
     }
@@ -966,7 +959,7 @@
     function renderPeriods() {
       const perSel = document.getElementById('settings-period-select');
       if (perSel) {
-        perSel.innerHTML = state.periods.map(per => `<option value="${per.id}">${escapeHtml(per.name)}${per.closed ? ' (Kapalı)' : ''}</option>`).join('');
+        perSel.innerHTML = state.periods.map(per => `<option value="${per.id}">${escapeHtml(per.name)}</option>`).join('');
         perSel.value = state.activePeriodId;
       }
       renderCarrySelectors();
@@ -974,7 +967,7 @@
       document.getElementById('periods-list').innerHTML = state.periods.map((per, idx) => {
         const isActive = per.id === state.activePeriodId;
         const totalBal = per.accounts.reduce((s, a) => s + calcPeriodAccountBalance(per, a.id), 0);
-        return `<div class="row"><div class="row-main"><div>${idx + 1}. ${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${per.closed ? 'Kapalı' : 'Açık'} • ${per.txs.length} işlem • Son Durum: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="movePeriod(${idx},-1)">↑</button><button class="mini-btn" onclick="movePeriod(${idx},1)">↓</button><button class="mini-btn" onclick="switchPeriod('${per.id}');switchView('accounts');">Aç</button><button class="mini-btn" onclick="openEditPeriodModal('${per.id}')">Adını Düzenle</button><button class="mini-btn" onclick="togglePeriodClosed('${per.id}')">${per.closed ? 'Aç' : 'Kapat'}</button><button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
+        return `<div class="row"><div class="row-main"><div>${idx + 1}. ${escapeHtml(per.name)} ${isActive ? '<span class="future-tag" style="background:rgba(37,161,142,0.25);color:#8ef2e2;">AKTİF</span>' : ''}</div><div class="row-sub">${isActive ? 'Açık' : 'Kapalı'} • ${per.txs.length} işlem • Son Durum: ${fmt(totalBal)}</div><div class="tx-actions"><button class="mini-btn" onclick="movePeriod(${idx},-1)">↑</button><button class="mini-btn" onclick="movePeriod(${idx},1)">↓</button><button class="mini-btn" onclick="switchPeriod('${per.id}');switchView('accounts');">Aç</button><button class="mini-btn" onclick="openEditPeriodModal('${per.id}')">Adını Düzenle</button><button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div></div>`;
       }).join('');
     }
 
@@ -1016,7 +1009,7 @@
       } else sumBar.classList.remove('open');
       document.getElementById('all-tx-count').textContent = `${filtered.length} kayıt`;
       document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t=>buildTxRowHtml(t)).join('') : '<div class="row"><div class="row-sub">Bu dönemde kayıt yok.</div></div>';
-      document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Sırala / Aç-Kapat / Devret`;
+      document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Sırala / Aktif Seç / Devret`;
       document.getElementById('set-cat-sub').textContent = `${p.categories.length} kategori • Ekle / Çıkar`;
       document.getElementById('set-acc-sub').textContent = `${p.accounts.length} hesap • Ekle / Düzenle / Kaldır`;
       if (currentView==='account-detail' && activeAccountId) renderAccountDetail(activeAccountId);
