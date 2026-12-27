@@ -25,11 +25,7 @@
     .title { font-weight: 700; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sync-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 14px 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; font-size: 12px; }
-    .period-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 14px 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; font-size: 12px; }
-    .period-select { width: auto; flex: 1; margin: 0; padding: 7px 10px; font-size: 13px; font-weight: 600; border-radius: 8px; }
-    .period-badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-    .period-badge.open { background: rgba(56,183,120,0.18); color: #8ef2c8; border: 1px solid rgba(56,183,120,0.35); }
-    .period-badge.closed { background: rgba(224,169,56,0.2); color: #f6cb68; border: 1px solid rgba(224,169,56,0.4); }
+    .future-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 700; background: rgba(224, 169, 56, 0.24); color: #f6cb68; vertical-align: middle; }
     .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; }
     .sync-dot.online { background: var(--green); }
     .sync-dot.syncing { background: var(--amber); }
@@ -66,7 +62,6 @@
     .rpt-tab.active.both { background: rgba(37,161,142,0.22); border-color: var(--accent); color: #8ef2e2; }
     .row { display: flex; justify-content: space-between; align-items: center; padding: 13px 14px; border-top: 1px solid var(--border); gap: 10px; }
     .row.future-tx { background: rgba(224, 169, 56, 0.14); border-left: 3px solid var(--amber); padding-left: 11px; }
-    .future-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 700; background: rgba(224, 169, 56, 0.24); color: #f6cb68; vertical-align: middle; }
     .row.clickable { cursor: pointer; }
     .row.clickable:active { background: rgba(255,255,255,0.05); }
     .row-main { flex: 1; min-width: 0; }
@@ -139,12 +134,6 @@
       <button class="mini-btn" id="btn-sync-now" onclick="syncNow()">Senkron</button>
       <button class="mini-btn" id="btn-auth-toggle" onclick="openAuthModal()">Giriş</button>
     </div>
-  </div>
-
-  <div class="period-bar" id="period-bar">
-    <span style="color:var(--muted);white-space:nowrap;">Dönem:</span>
-    <select class="period-select" id="period-select" onchange="switchPeriod(this.value)"></select>
-    <span class="period-badge open" id="period-badge">AÇIK</span>
   </div>
 
   <div id="view-accounts">
@@ -700,15 +689,10 @@
       render();
     }
 
-    function renderPeriodBar() {
+    function renderPeriodLabel() {
       const p = getActivePeriod();
-      const sel = document.getElementById('period-select');
-      sel.innerHTML = state.periods.slice().reverse().map(per => `<option value="${per.id}">${escapeHtml(per.name)}${per.closed ? ' (Kapalı)' : ''}</option>`).join('');
-      sel.value = p.id;
-      const badge = document.getElementById('period-badge');
-      badge.textContent = p.closed ? 'KAPALI' : 'AÇIK';
-      badge.className = 'period-badge ' + (p.closed ? 'closed' : 'open');
-      document.getElementById('period-card-label').textContent = `${p.name}${p.closed && p.closedAt ? ' • Kapanış: ' + formatDateTR(p.closedAt) : ''}`;
+      const status = p.closed ? 'KAPALI' : 'AÇIK';
+      document.getElementById('period-card-label').textContent = `${p.name} • ${status}${p.closed && p.closedAt ? ' (' + formatDateTR(p.closedAt) + ')' : ''}`;
     }
 
     function switchPeriod(periodId) {
@@ -832,7 +816,7 @@
       if (!per.closed) per.closedAt = '';
       persist();
       renderPeriods();
-      renderPeriodBar();
+      renderPeriodLabel();
     }
 
     function deletePeriod(periodId) {
@@ -857,7 +841,7 @@
     }
 
     function render() {
-      renderPeriodBar();
+      renderPeriodLabel();
       const p = getActivePeriod();
       const inc = p.txs.filter(t=>t.type==='INC'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
       const exp = p.txs.filter(t=>t.type==='EXP'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
