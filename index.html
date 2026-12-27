@@ -302,7 +302,7 @@
         padding: 10px 12px;
       }
 
-      /* Masaüstünde hesap detayı orta pencerede açılır; sağdaki Yeni İşlem kartı sabit kalır */
+      /* Masaüstünde hesap detayı orta pencerede açılır; mükerrer işlem butonları gizlenir, sağdaki Yeni İşlem kartı sabit kalır */
       body.desktop-ready.desktop-account-detail #view-accounts {
         display: none !important;
       }
@@ -312,6 +312,9 @@
       }
       body.desktop-ready.desktop-account-detail #view-account-detail .acc-detail-card {
         margin: 12px;
+      }
+      body.desktop-ready.desktop-account-detail #view-account-detail .acc-tx-toolbar {
+        display: none !important;
       }
       body.desktop-ready.desktop-account-detail #view-account-detail .section {
         margin: 0 12px 12px;
@@ -565,7 +568,7 @@
             <div class="bar-box inc"><div class="sub">GELİR</div><div class="val" id="acc-det-inc">0,00 ₺</div></div>
             <div class="bar-box exp"><div class="sub">GİDER</div><div class="val" id="acc-det-exp">0,00 ₺</div></div>
           </div>
-          <div class="toolbar" style="padding:12px 0 0;">
+          <div class="toolbar acc-tx-toolbar" style="padding:12px 0 0;">
             <button onclick="openTx('INC', activeAccountId)">+ Gelir Ekle</button>
             <button onclick="openTx('EXP', activeAccountId)">- Gider Ekle</button>
             <button onclick="openTx('TRF', activeAccountId)">⇄ Transfer</button>
