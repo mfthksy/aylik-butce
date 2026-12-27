@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#08232d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Aylık Bütçemiz" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <title>AYLIK BÜTÇEMİZ</title>
+  <style>
+    :root {
+      --bg: #08232d;
+      --panel: #111618;
+      --panel-2: #182023;
+      --text: #e6ecee;
+      --muted: #8e9ea4;
+      --accent: #25a18e;
+      --green: #38b778;
+      --red: #d94b4b;
+      --border: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 88px;
+    }
+    header {
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 10;
+    }
+    .hdr-left { display: flex; align-items: center; gap: 10px; }
+    .hdr-right { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      width: 38px;
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .back-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .title { font-weight: 700; letter-spacing: 0.4px; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .sync-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 14px 0;
+      padding: 10px 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 12px;
+    }
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .sync-dot.online { background: var(--green); }
+    .sync-dot.syncing { background: #e0a938; }
+    .sync-dot.offline { background: var(--red); }
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 35, 45, 0.96);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .auth-overlay.open { display: flex; }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+    .auth-row-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .cfg-note {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+    .period-card {
+      margin: 14px;
+      background: var(--panel);
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .bars {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .bar-box { background: var(--panel-2); border-radius: 10px; padding: 10px; }
+    .bar-box.inc .val { color: var(--green); font-size: 19px; font-weight: 700; }
+    .bar-box.exp .val { color: var(--red); font-size: 19px; font-weight: 700; }
+    .section {
+      background: var(--panel);
+      margin: 0 14px 12px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .group-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255,255,255,0.03);
+      text-transform: uppercase;
+      gap: 8px;
+    }
+    .filter-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin: 14px 14px 10px;
+    }
+    .filter-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .filter-btn.active {
+      border-color: var(--accent);
+      background: rgba(37,161,142,0.18);
+      color: #8ef2e2;
+    }
+    .filter-clear-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .filter-panel {
+      background: var(--panel);
+      margin: 0 14px 12px;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .filter-panel.open { display: block; }
+    .filter-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .filter-summary-bar {
+      margin: 0 14px 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: none;
+    }
+    .filter-summary-bar.open { display: block; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 13px 14px;
+      border-top: 1px solid var(--border);
+      gap: 10px;
+    }
+    .row.clickable { cursor: pointer; }
+    .row.clickable:active { background: rgba(255,255,255,0.05); }
+    .row-main { flex: 1; min-width: 0; }
+    .row-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .amt { font-weight: 600; font-size: 15px; white-space: nowrap; }
+    .tx-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .mini-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .mini-btn.del { color: #ff8080; border-color: rgba(217,75,75,0.35); }
+    .acc-detail-card {
+      margin: 14px;
+      background: var(--panel);
+      border-radius: 14px;
+      padding: 16px;
+      border: 1px solid var(--border);
+    }
+    .acc-detail-bal { font-size: 26px; font-weight: 700; margin: 6px 0 4px; }
+    .init-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin: 10px 0 12px;
+      font-size: 12px;
+    }
+    .settings-card-box {
+      background: var(--panel);
+      margin: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .settings-menu-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 14px;
+      cursor: pointer;
+      border-top: 1px solid var(--border);
+    }
+    .settings-menu-item:first-child { border-top: none; }
+    .settings-menu-item:active { background: rgba(255,255,255,0.05); }
+    .settings-menu-title { font-weight: 600; font-size: 15px; }
+    .cat-add-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px;
+      background: var(--panel);
+      margin: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .cat-add-bar input, .cat-add-bar button { width: 100%; margin-bottom: 0; }
+    .acc-add-box {
+      background: var(--panel);
+      margin: 14px;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .data-action-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .data-action-btn:last-child { margin-bottom: 0; }
+    .data-action-btn.danger {
+      background: rgba(217,75,75,0.16);
+      border-color: rgba(217,75,75,0.45);
+      color: #ff9c9c;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: none; align-items: flex-end; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; background: var(--panel); border-radius: 20px 20px 0 0;
+      padding: 16px; max-height: 90vh; overflow: auto;
+    }
+    .modal-title { font-weight: 700; margin-bottom: 10px; font-size: 15px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .tab { padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-weight: 600; }
+    .tab.active.exp { background: var(--red); border-color: var(--red); }
+    .tab.active.inc { background: var(--green); border-color: var(--green); color: #06160e; }
+    .tab.active.trf { background: var(--accent); border-color: var(--accent); }
+    label.fld { display: block; font-size: 11px; color: var(--muted); margin: 0 0 4px 2px; }
+    input, select, button.action {
+      width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 15px;
+    }
+    input[type="date"] { color-scheme: dark; }
+    button.save { background: var(--accent); border: none; font-weight: 700; cursor: pointer; }
+    button.danger { background: rgba(217,75,75,0.2); border: 1px solid var(--red); color: #ff9c9c; font-weight: 600; cursor: pointer; }
+    .nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: #121719; border-top: 1px solid var(--border); padding: 8px 6px;
+    }
+    .nav button {
+      background: none; border: none; color: var(--muted); font-size: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; cursor: pointer;
+    }
+    .nav button.active { color: var(--text); font-weight: 700; }
+    .toolbar { display: flex; gap: 8px; padding: 0 14px 12px; }
+    .toolbar button {
+      flex: 1; padding: 9px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 12px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hdr-left">
+      <button id="btn-back" class="back-btn" style="display:none;" onclick="goBack()">← Geri</button>
+      <div>
+        <div class="title" id="hdr-title">AYLIK BÜTÇEMİZ</div>
+        <div class="sub" id="hdr-sub">Muhammed Fatih Aksoy • Hibrit Bulut Defter</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <button class="icon-btn" title="Ayarlar" onclick="openSettings()">⚙️</button>
+      <button class="icon-btn" title="Yeni İşlem" onclick="openTx('EXP', activeAccountId)" style="font-size:24px;">+</button>
+    </div>
+  </header>
+
+  <div class="sync-bar" id="sync-bar">
+    <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+      <span class="sync-dot offline" id="sync-dot"></span>
+      <span id="sync-status-text">Yerel mod (Çevrimdışı)</span>
+    </div>
+    <div style="display:flex;gap:6px;flex-shrink:0;">
+      <button class="mini-btn" id="btn-sync-now" onclick="syncNow()">Senkron</button>
+      <button class="mini-btn" id="btn-auth-toggle" onclick="openAuthModal()">Giriş</button>
+    </div>
+  </div>
+
+  <div id="view-accounts">
+    <div class="period-card">
+      <div class="sub">15 Ara 2026 – 14 Oca 2027</div>
+      <div class="bars">
+        <div class="bar-box inc"><div class="sub">GELİR</div><div class="val" id="sum-inc">0,00 ₺</div></div>
+        <div class="bar-box exp"><div class="sub">GİDER</div><div class="val" id="sum-exp">0,00 ₺</div></div>
+      </div>
+    </div>
+    <div id="accounts-list"></div>
+  </div>
+
+  <div id="view-account-detail" style="display:none;">
+    <div class="acc-detail-card">
+      <div class="sub" id="acc-det-group">BANKA</div>
+      <div class="acc-detail-bal" id="acc-det-bal">0,00 ₺</div>
+      <div class="init-bar">
+        <span>Başlangıç Bakiyesi: <strong id="acc-det-init">0,00 ₺</strong></span>
+        <button class="mini-btn" onclick="openInitBalanceModal(activeAccountId)">Düzenle</button>
+      </div>
+      <div class="bars" style="margin-top:0;">
+        <div class="bar-box inc"><div class="sub">BU HESAP GELİR</div><div class="val" id="acc-det-inc">0,00 ₺</div></div>
+        <div class="bar-box exp"><div class="sub">BU HESAP GİDER</div><div class="val" id="acc-det-exp">0,00 ₺</div></div>
+      </div>
+      <div class="toolbar" style="padding:12px 0 0;">
+        <button onclick="openTx('INC', activeAccountId)">+ Gelir Ekle</button>
+        <button onclick="openTx('EXP', activeAccountId)">- Gider Ekle</button>
+        <button onclick="openTx('TRF', activeAccountId)">⇄ Transfer</button>
+      </div>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span>HESAP HAREKETLERİ</span><span id="acc-det-count">0 kayıt</span></div>
+      <div id="acc-det-txs"></div>
+    </div>
+  </div>
+
+  <div id="view-tx" style="display:none;">
+    <div class="filter-top-bar">
+      <button class="filter-btn" id="btn-filter-toggle" onclick="toggleFilterPanel()">
+        <span>▼ Filtrele</span>
+        <span id="filter-badge" style="display:none;background:var(--accent);color:#06160e;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">Aktif</span>
+      </button>
+      <button class="filter-clear-btn" id="btn-filter-clear" style="display:none;" onclick="clearFilters()">Temizle</button>
+    </div>
+    <div class="filter-panel" id="filter-panel">
+      <div class="filter-grid-2">
+        <div><label class="fld">Başlangıç Tarihi</label><input id="flt-date-from" type="date" onchange="applyFilters()" /></div>
+        <div><label class="fld">Bitiş Tarihi</label><input id="flt-date-to" type="date" onchange="applyFilters()" /></div>
+      </div>
+      <label class="fld">Kategori</label><select id="flt-category" onchange="applyFilters()"></select>
+      <label class="fld">Hesap</label><select id="flt-account" onchange="applyFilters()"></select>
+      <label class="fld">Giriş / Çıkış Türü</label>
+      <select id="flt-flow" onchange="applyFilters()">
+        <option value="ALL">Tümü (Giriş, Çıkış ve Transfer)</option>
+        <option value="IN">Para Girişleri (Gelir + Gelen Transfer)</option>
+        <option value="OUT">Para Çıkışları (Gider + Giden Transfer)</option>
+        <option value="INC">Sadece Gelir</option>
+        <option value="EXP">Sadece Gider</option>
+        <option value="TRF">Sadece Transfer</option>
+      </select>
+    </div>
+    <div class="filter-summary-bar" id="filter-summary">
+      <div class="bars" style="margin-top:0;">
+        <div class="bar-box inc"><div class="sub">FİLTRE GİRİŞ</div><div class="val" id="flt-sum-in">0,00 ₺</div></div>
+        <div class="bar-box exp"><div class="sub">FİLTRE ÇIKIŞ</div><div class="val" id="flt-sum-out">0,00 ₺</div></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span>TÜM İŞLEMLER</span><span id="all-tx-count">0 kayıt</span></div>
+      <div id="tx-list"></div>
+    </div>
+  </div>
+
+  <div id="view-settings" style="display:none;">
+    <div class="settings-card-box">
+      <div class="settings-menu-item" onclick="openSettingsCategories()">
+        <div><div class="settings-menu-title">Kategori Seç</div><div class="row-sub" id="set-cat-sub">Kategorileri görüntüle, ekle veya çıkar</div></div>
+        <span style="color:var(--muted);font-size:20px;">›</span>
+      </div>
+      <div class="settings-menu-item" onclick="openSettingsAccounts()">
+        <div><div class="settings-menu-title">Hesap Yönetimi</div><div class="row-sub" id="set-acc-sub">Yeni hesap ekle, ismini düzenle veya kaldır</div></div>
+        <span style="color:var(--muted);font-size:20px;">›</span>
+      </div>
+      <div class="settings-menu-item" onclick="openSettingsData()">
+        <div><div class="settings-menu-title">Veri ve Yedekleme</div><div class="row-sub">JSON yedek, içe aktar, bulut ve sıfırla</div></div>
+        <span style="color:var(--muted);font-size:20px;">›</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-settings-categories" style="display:none;">
+    <div class="cat-add-bar">
+      <label class="fld" for="new-cat-input" style="margin-bottom:0;">Yeni Kategori Adı</label>
+      <input id="new-cat-input" type="text" placeholder="Örn: Yakıt, Aidat, Nakit" />
+      <button class="action save" onclick="addCategory()">Ekle</button>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span>KATEGORİLER</span><span id="cat-count">0 kategori</span></div>
+      <div id="cat-list"></div>
+    </div>
+  </div>
+
+  <div id="view-settings-accounts" style="display:none;">
+    <div class="acc-add-box">
+      <label class="fld">Hesap Adı</label><input id="new-acc-name" type="text" placeholder="Örn: Ziraat Bankası, Yedek Nakit" />
+      <label class="fld">Hesap Grubu</label>
+      <select id="new-acc-group"><option value="NAKİT">NAKİT</option><option value="BANKA" selected>BANKA</option><option value="KREDİ KARTI">KREDİ KARTI</option></select>
+      <label class="fld">Başlangıç Bakiyesi (₺)</label><input id="new-acc-init" type="number" step="0.01" placeholder="Örn: 0" />
+      <button class="action save" style="margin-bottom:0;" onclick="addAccount()">Hesap Ekle</button>
+    </div>
+    <div class="section">
+      <div class="group-hdr"><span>MEVCUT HESAPLAR</span><span id="acc-manage-count">0 hesap</span></div>
+      <div id="acc-manage-list"></div>
+    </div>
+  </div>
+
+  <div id="view-settings-data" style="display:none;">
+    <div class="acc-add-box">
+      <button class="data-action-btn" onclick="exportJSON()"><span>JSON Yedek</span><span class="row-sub">Tüm verileri .json olarak indir</span></button>
+      <button class="data-action-btn" onclick="triggerImportJSON()"><span>JSON İçe Aktar</span><span class="row-sub">Yedek .json dosyasını yükle</span></button>
+      <input id="import-json-input" type="file" accept="application/json,.json" style="display:none;" onchange="handleImportJSON(event)" />
+      <button class="data-action-btn" onclick="exportCSV()"><span>CSV Aktar</span><span class="row-sub">İşlemleri tablo (.csv) olarak indir</span></button>
+      <button class="data-action-btn danger" onclick="resetDemo()"><span>Sıfırla</span><span style="font-size:12px;">Başlangıç bakiyeleri ve işlemleri sil</span></button>
+    </div>
+    <div class="acc-add-box" style="margin-top:0;">
+      <div class="modal-title" style="margin-bottom:6px;">Bulut Hesabı ve Senkronizasyon</div>
+      <div class="row-sub" id="cloud-account-info" style="margin-bottom:10px;">Henüz bulut oturumu açık değil (Yerel mod).</div>
+      <button class="data-action-btn" onclick="openAuthModal()"><span>Hesap Giriş / Kayıt Ayarları</span><span class="row-sub">Supabase URL, Key ve E-posta</span></button>
+      <button class="data-action-btn" onclick="migrateLocalToCloud()"><span>Yerel Veriyi Buluta Aktar</span><span class="row-sub">Mevcut kayıtları hesaba yaz</span></button>
+      <button class="data-action-btn danger" id="btn-logout-settings" style="display:none;" onclick="cloudLogout()"><span>Çıkış Yap</span><span style="font-size:12px;">Oturumu kapat</span></button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <div class="modal-title" id="modal-title">Yeni İşlem</div>
+      <div class="tabs">
+        <button class="tab exp active" id="tab-EXP" onclick="setMode('EXP')">GİDER</button>
+        <button class="tab inc" id="tab-INC" onclick="setMode('INC')">GELİR</button>
+        <button class="tab trf" id="tab-TRF" onclick="setMode('TRF')">TRANSFER</button>
+      </div>
+      <label class="fld">Tarih</label><input id="tx-date" type="date" />
+      <label class="fld">Tutar (₺)</label><input id="tx-amount" type="number" step="0.01" placeholder="Örn: 1250" />
+      <div id="wrap-from"><label class="fld" id="lbl-from">Hesap</label><select id="tx-from"></select></div>
+      <div id="wrap-to" style="display:none;"><label class="fld">Aktarılan Hesap</label><select id="tx-to"></select></div>
+      <div id="wrap-cat"><label class="fld">Kategori</label><select id="tx-cat"></select></div>
+      <label class="fld">Açıklama</label>
+      <input id="tx-note" type="text" enterkeyhint="done" placeholder="Örn: market, elektrik faturası" onkeydown="if(event.key==='Enter'){event.preventDefault();saveTx();}" />
+      <button class="action save" onclick="saveTx()">KAYDET</button>
+      <button class="action danger" id="btn-modal-del" style="display:none;" onclick="deleteCurrentEditing()">BU İŞLEMİ SİL</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="init-modal" onclick="if(event.target===this)closeInitModal()">
+    <div class="modal">
+      <div class="modal-title" id="init-modal-title">Başlangıç Bakiyesi</div>
+      <label class="fld">Tarih</label><input id="init-date-input" type="date" />
+      <label class="fld">Başlangıç Bakiyesi / Tutar (₺)</label><input id="init-balance-input" type="number" step="0.01" />
+      <label class="fld">Kategori</label><select id="init-cat-input"></select>
+      <label class="fld">Açıklama</label><input id="init-note-input" type="text" />
+      <button class="action save" onclick="saveInitBalance()">KAYDET</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="edit-acc-modal" onclick="if(event.target===this)closeEditAccModal()">
+    <div class="modal">
+      <div class="modal-title">Hesap Adını Düzenle</div>
+      <label class="fld">Yeni Hesap Adı</label><input id="edit-acc-name-input" type="text" />
+      <label class="fld">Hesap Grubu</label>
+      <select id="edit-acc-group-input"><option value="NAKİT">NAKİT</option><option value="BANKA">BANKA</option><option value="KREDİ KARTI">KREDİ KARTI</option></select>
+      <button class="action save" onclick="saveEditAccount()">KAYDET</button>
+    </div>
+  </div>
+
+  <div class="auth-overlay" id="auth-modal" onclick="if(event.target===this)closeAuthModal()">
+    <div class="auth-card">
+      <div class="modal-title">Bulut Defter Girişi (Supabase)</div>
+      <div class="cfg-note">
+        Hem telefondan hem bilgisayardan aynı e-posta/şifre ile giriş yapın.
+        Supabase'de <code>user_budgets</code> tablosu (<code>user_id uuid primary key</code>, <code>data jsonb</code>, <code>updated_at timestamptz</code>) olmalıdır.
+      </div>
+      <label class="fld">Supabase Project URL</label><input id="sb-url" type="url" placeholder="https://xxxx.supabase.co" />
+      <label class="fld">Supabase Anon Key</label><input id="sb-key" type="password" placeholder="eyJhbGciOi..." />
+      <label class="fld">E-posta</label><input id="sb-email" type="email" placeholder="ornek@mail.com" />
+      <label class="fld">Şifre</label><input id="sb-password" type="password" placeholder="••••••••" />
+      <div class="auth-row-btns">
+        <button class="action save" style="margin-bottom:0;" onclick="cloudSignIn()">GİRİŞ YAP</button>
+        <button class="action" style="background:var(--panel-2);margin-bottom:0;" onclick="cloudSignUp()">KAYIT OL</button>
+      </div>
+      <button class="action" style="background:transparent;margin-top:8px;margin-bottom:0;" onclick="closeAuthModal()">Çevrimdışı Devam Et</button>
+      <div class="row-sub" id="auth-msg" style="margin-top:8px;color:#ff9c9c;"></div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="active" id="nav-accounts" onclick="switchView('accounts')">HESAPLAR</button>
+    <button id="nav-tx" onclick="switchView('tx')">İŞLEMLER</button>
+    <button onclick="openTx('INC', activeAccountId)">+ GELİR</button>
+    <button onclick="openTx('EXP', activeAccountId)">- GİDER</button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'aylik_butcemiz_v15';
+    const CLOUD_CFG_KEY = 'aylik_butcemiz_cloud_cfg_v1';
+    const CLOUD_SESSION_KEY = 'aylik_butcemiz_cloud_session_v1';
+
+    const DEFAULT_STATE = {
+      accounts: [
+        { id: 'cash', group: 'NAKİT', name: 'Nakit Hesabım', initialBalance: 0.00 },
+        { id: 'isbank', group: 'BANKA', name: 'İş Bankası Hesabım', initialBalance: 0.00 },
+        { id: 'kuveytturk', group: 'BANKA', name: 'KuveytTürk Hesabım', initialBalance: 0.00 },
+        { id: 'vakif', group: 'BANKA', name: 'Vakıf Hesabım', initialBalance: 0.00 },
+        { id: 'kk', group: 'KREDİ KARTI', name: 'Kredi Kartı', initialBalance: 0.00 }
+      ],
+      categories: [
+        'MAAŞ','NAKİT','YATIRIM','MUTFAK GİDERLERİ','EV HARCAMALARI','ARAÇ YAKIT','ARAÇ GİDERLERİ',
+        'GİYİM','EĞLENCE','EĞİTİM HARCAMALARI','SAĞLIK HARCAMALARI','DİĞER HARCAMALAR','ELEKTRİK',
+        'SU','İNTERNET','DOĞALGAZ','TELEFON FATİH','TELEFON MERYEM','KİRA','KREDİ KARTI ÖDEMESİ',
+        'BORÇ ALACAK VERECEK','TRANSFER'
+      ],
+      txs: []
+    };
+
+    let state = loadState();
+    let mode = 'EXP', currentView = 'accounts', activeAccountId = null;
+    let editingTxId = null, editingInitAccId = null, editingAccId = null;
+    let filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL' };
+    let cloudCfg = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}') || {};
+    let cloudSession = JSON.parse(localStorage.getItem(CLOUD_SESSION_KEY) || 'null');
+    let cloudSyncTimer = null;
+    let historyReady = false;
+
+    function pushNavTrap() {
+      try {
+        history.pushState({ appGuard: true, view: currentView }, '', location.href);
+        historyReady = true;
+      } catch {}
+    }
+
+    function closeTopModal() {
+      const auth = document.getElementById('auth-modal');
+      if (auth && auth.classList.contains('open')) { closeAuthModal(); return true; }
+      if (document.getElementById('modal').classList.contains('open')) { closeModal(); return true; }
+      if (document.getElementById('init-modal').classList.contains('open')) { closeInitModal(); return true; }
+      if (document.getElementById('edit-acc-modal').classList.contains('open')) { closeEditAccModal(); return true; }
+      return false;
+    }
+
+    window.addEventListener('popstate', function () {
+      if (closeTopModal()) { pushNavTrap(); return; }
+      if (currentView !== 'accounts') { goBack(); pushNavTrap(); return; }
+      pushNavTrap();
+    });
+
+    try {
+      if (!history.state || !history.state.appGuard) {
+        history.replaceState({ appGuard: true, view: 'accounts' }, '', location.href);
+        history.pushState({ appGuard: true, view: 'accounts' }, '', location.href);
+        historyReady = true;
+      }
+    } catch {}
+
+    const uid = (p='tx') => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
+    const todayISO = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+    const formatDateTR = s => (/^\d{4}-\d{2}-\d{2}$/.test(s||'')) ? s.split('-').reverse().join('.') : (s||'');
+    const fmt = n => Number(n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₺';
+    const escapeHtml = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const p = JSON.parse(raw);
+        p.accounts = Array.isArray(p.accounts) && p.accounts.length ? p.accounts : structuredClone(DEFAULT_STATE.accounts);
+        p.categories = Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_STATE.categories];
+        p.txs = Array.isArray(p.txs) ? p.txs : [];
+        return p;
+      } catch { return structuredClone(DEFAULT_STATE); }
+    }
+
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(pushToCloud, 450);
+    }
+
+    function getAccName(id) { return (state.accounts.find(x => x.id === id) || {}).name || '(Silinmiş Hesap)'; }
+    function calcAccountBalance(accId) {
+      let bal = 0;
+      for (const t of state.txs) {
+        if (t.type === 'INC' && t.fromId === accId) bal += t.amount;
+        else if (t.type === 'EXP' && t.fromId === accId) bal -= t.amount;
+        else if (t.type === 'TRF' && t.fromId !== t.toId) {
+          if (t.fromId === accId) bal -= t.amount;
+          if (t.toId === accId) bal += t.amount;
+        }
+      }
+      return bal;
+    }
+
+    function hideAllViews() {
+      ['view-accounts','view-tx','view-account-detail','view-settings','view-settings-categories','view-settings-accounts','view-settings-data']
+        .forEach(id => document.getElementById(id).style.display = 'none');
+    }
+
+    function sortTxsDesc(arr) {
+      return arr.slice().sort((a,b) => (b.isoDate||'').localeCompare(a.isoDate||'') || ((b.seq||0)-(a.seq||0)));
+    }
+
+    function hasActiveFilters() {
+      return Boolean(filters.dateFrom || filters.dateTo || filters.category!=='ALL' || filters.accountId!=='ALL' || filters.flow!=='ALL');
+    }
+
+    function populateFilterSelects() {
+      const catSel = document.getElementById('flt-category'), accSel = document.getElementById('flt-account');
+      const allCats = Array.from(new Set([...state.categories, ...state.txs.map(t=>t.category).filter(Boolean)]));
+      catSel.innerHTML = '<option value="ALL">Tüm Kategoriler</option>' + allCats.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      catSel.value = allCats.includes(filters.category) ? filters.category : 'ALL';
+      accSel.innerHTML = '<option value="ALL">Tüm Hesaplar</option>' + state.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
+      accSel.value = state.accounts.some(a=>a.id===filters.accountId) ? filters.accountId : 'ALL';
+    }
+
+    function toggleFilterPanel() {
+      const open = document.getElementById('filter-panel').classList.toggle('open');
+      document.getElementById('btn-filter-toggle').querySelector('span').textContent = open ? '▲ Filtrele' : '▼ Filtrele';
+    }
+
+    function applyFilters() {
+      filters = {
+        dateFrom: document.getElementById('flt-date-from').value,
+        dateTo: document.getElementById('flt-date-to').value,
+        category: document.getElementById('flt-category').value,
+        accountId: document.getElementById('flt-account').value,
+        flow: document.getElementById('flt-flow').value
+      };
+      render();
+    }
+
+    function clearFilters() {
+      filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' };
+      ['flt-date-from','flt-date-to'].forEach(id=>document.getElementById(id).value='');
+      render();
+    }
+
+    function getFilteredTxs() {
+      return sortTxsDesc(state.txs).filter(t => {
+        const d = t.isoDate || '';
+        if (filters.dateFrom && d && d < filters.dateFrom) return false;
+        if (filters.dateTo && d && d > filters.dateTo) return false;
+        if (filters.category !== 'ALL' && t.category !== filters.category) return false;
+        if (filters.accountId !== 'ALL' && t.fromId !== filters.accountId && t.toId !== filters.accountId) return false;
+        if (filters.flow === 'INC') return t.type === 'INC';
+        if (filters.flow === 'EXP') return t.type === 'EXP';
+        if (filters.flow === 'TRF') return t.type === 'TRF';
+        if (filters.flow === 'IN') return t.type === 'INC' || (t.type === 'TRF' && (filters.accountId==='ALL' || t.toId===filters.accountId));
+        if (filters.flow === 'OUT') return t.type === 'EXP' || (t.type === 'TRF' && (filters.accountId==='ALL' || t.fromId===filters.accountId));
+        return true;
+      });
+    }
+
+    function buildTxRowHtml(t, focusAcc = null) {
+      let color='var(--accent)', prefix='⇄', sub = `${getAccName(t.fromId)} → ${getAccName(t.toId)}`;
+      if (t.type==='INC') { color='var(--green)'; prefix='+'; sub=getAccName(t.fromId); }
+      else if (t.type==='EXP') { color='var(--red)'; prefix='-'; sub=getAccName(t.fromId); }
+      else if (focusAcc) { color = t.fromId===focusAcc ? 'var(--red)' : 'var(--green)'; prefix = t.fromId===focusAcc ? '-' : '+'; }
+      return `<div class="row"><div class="row-main"><div>${escapeHtml(t.category)}${t.note?' • '+escapeHtml(t.note):''}</div>
+        <div class="row-sub">${escapeHtml(sub)} • ${formatDateTR(t.isoDate||t.date)}</div>
+        <div class="tx-actions"><button class="mini-btn" onclick="editTx('${t.id}')">Düzenle</button><button class="mini-btn del" onclick="deleteTx('${t.id}')">Sil</button></div></div>
+        <div class="amt" style="color:${color}">${prefix} ${fmt(t.amount)}</div></div>`;
+    }
+
+    function render() {
+      const inc = state.txs.filter(t=>t.type==='INC'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
+      const exp = state.txs.filter(t=>t.type==='EXP'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
+      document.getElementById('sum-inc').textContent = fmt(inc);
+      document.getElementById('sum-exp').textContent = fmt(exp);
+
+      document.getElementById('accounts-list').innerHTML = ['NAKİT','BANKA','KREDİ KARTI'].map(g => {
+        const items = state.accounts.filter(a=>a.group===g);
+        if (!items.length) return '';
+        const total = items.reduce((s,a)=>s+calcAccountBalance(a.id),0);
+        return `<div class="section"><div class="group-hdr"><span>${g}</span><span>${fmt(total)}</span></div>` +
+          items.map(a=>`<div class="row clickable" onclick="openAccountDetail('${a.id}')"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">Başlangıç: ${fmt(a.initialBalance)} • Hareketler ›</div></div><div class="amt">${fmt(calcAccountBalance(a.id))}</div></div>`).join('') + '</div>';
+      }).join('');
+
+      populateFilterSelects();
+      const activeFlt = hasActiveFilters();
+      document.getElementById('filter-badge').style.display = activeFlt ? 'inline-block' : 'none';
+      document.getElementById('btn-filter-toggle').classList.toggle('active', activeFlt);
+      document.getElementById('btn-filter-clear').style.display = activeFlt ? 'inline-block' : 'none';
+
+      const filtered = getFilteredTxs();
+      const sumBar = document.getElementById('filter-summary');
+      if (activeFlt) {
+        let fIn=0, fOut=0;
+        for (const t of filtered) {
+          if (t.isOpeningBalance) continue;
+          if (t.type==='INC') fIn+=t.amount; else if (t.type==='EXP') fOut+=t.amount;
+        }
+        document.getElementById('flt-sum-in').textContent = fmt(fIn);
+        document.getElementById('flt-sum-out').textContent = fmt(fOut);
+        sumBar.classList.add('open');
+      } else sumBar.classList.remove('open');
+
+      document.getElementById('all-tx-count').textContent = `${filtered.length} kayıt`;
+      document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t=>buildTxRowHtml(t)).join('') : '<div class="row"><div class="row-sub">Kayıt yok.</div></div>';
+      document.getElementById('set-cat-sub').textContent = `${state.categories.length} kategori • Ekle / Çıkar`;
+      document.getElementById('set-acc-sub').textContent = `${state.accounts.length} hesap • Ekle / Düzenle / Kaldır`;
+      if (currentView==='account-detail' && activeAccountId) renderAccountDetail(activeAccountId);
+      if (currentView==='settings-categories') renderCategories();
+      if (currentView==='settings-accounts') renderManageAccounts();
+    }
+
+    function openSettings() {
+      currentView='settings';
+      hideAllViews();
+      document.getElementById('view-settings').style.display='block';
+      document.getElementById('btn-back').style.display='inline-block';
+      document.getElementById('hdr-title').textContent='Ayarlar';
+      document.getElementById('hdr-sub').textContent='Kategori, Hesap ve Veri Yönetimi';
+      document.getElementById('nav-accounts').classList.remove('active');
+      document.getElementById('nav-tx').classList.remove('active');
+      pushNavTrap();
+    }
+    function openSettingsCategories() {
+      currentView='settings-categories';
+      hideAllViews();
+      document.getElementById('view-settings-categories').style.display='block';
+      document.getElementById('btn-back').style.display='inline-block';
+      document.getElementById('hdr-title').textContent='Kategori Seç';
+      document.getElementById('hdr-sub').textContent='Ayarlar › Kategoriler';
+      renderCategories();
+      pushNavTrap();
+    }
+    function openSettingsAccounts() {
+      currentView='settings-accounts';
+      hideAllViews();
+      document.getElementById('view-settings-accounts').style.display='block';
+      document.getElementById('btn-back').style.display='inline-block';
+      document.getElementById('hdr-title').textContent='Hesap Yönetimi';
+      document.getElementById('hdr-sub').textContent='Ayarlar › Hesaplar';
+      renderManageAccounts();
+      pushNavTrap();
+    }
+    function openSettingsData() {
+      currentView='settings-data';
+      hideAllViews();
+      document.getElementById('view-settings-data').style.display='block';
+      document.getElementById('btn-back').style.display='inline-block';
+      document.getElementById('hdr-title').textContent='Veri ve Yedekleme';
+      document.getElementById('hdr-sub').textContent='Ayarlar › Yedek, Bulut ve Sıfırlama';
+      pushNavTrap();
+    }
+    function goBack() { if (currentView.startsWith('settings-')) openSettings(); else switchView('accounts'); }
+    function switchView(v) {
+      currentView=v;
+      if(v==='accounts') activeAccountId=null;
+      hideAllViews();
+      document.getElementById('view-'+v).style.display='block';
+      document.getElementById('btn-back').style.display='none';
+      document.getElementById('hdr-title').textContent='AYLIK BÜTÇEMİZ';
+      document.getElementById('hdr-sub').textContent='Muhammed Fatih Aksoy • Hibrit Bulut Defter';
+      document.getElementById('nav-accounts').classList.toggle('active',v==='accounts');
+      document.getElementById('nav-tx').classList.toggle('active',v==='tx');
+    }
+
+    function moveCategory(i,d){ const t=i+d; if(t<0||t>=state.categories.length)return; [state.categories[i],state.categories[t]]=[state.categories[t],state.categories[i]]; persist(); renderCategories(); }
+    function renderCategories(){ document.getElementById('cat-count').textContent=`${state.categories.length} kategori`; document.getElementById('cat-list').innerHTML=state.categories.map((c,i)=>`<div class="row"><div class="row-main">${escapeHtml(c)}</div><div class="row-actions"><button class="mini-btn" onclick="moveCategory(${i},-1)">↑</button><button class="mini-btn" onclick="moveCategory(${i},1)">↓</button><button class="mini-btn del" onclick="removeCategory(${i})">Sil</button></div></div>`).join(''); }
+    function addCategory(){ const el=document.getElementById('new-cat-input'); const v=el.value.trim(); if(!v)return; state.categories.push(v); el.value=''; persist(); render(); }
+    function removeCategory(i){ if(!confirm('Silinsin mi?'))return; state.categories.splice(i,1); persist(); render(); }
+
+    function renderManageAccounts(){ document.getElementById('acc-manage-count').textContent=`${state.accounts.length} hesap`; document.getElementById('acc-manage-list').innerHTML=state.accounts.map(a=>`<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">${a.group}</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditAccModal('${a.id}')">Düzenle</button><button class="mini-btn del" onclick="removeAccount('${a.id}')">Kaldır</button></div></div>`).join(''); }
+    function addAccount(){ const n=document.getElementById('new-acc-name').value.trim(); if(!n)return; state.accounts.push({id:uid('acc'),group:document.getElementById('new-acc-group').value,name:n,initialBalance:parseFloat(document.getElementById('new-acc-init').value)||0}); document.getElementById('new-acc-name').value=''; persist(); render(); }
+    function openEditAccModal(id){ editingAccId=id; const a=state.accounts.find(x=>x.id===id); document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').value=a.group; document.getElementById('edit-acc-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function closeEditAccModal(){ document.getElementById('edit-acc-modal').classList.remove('open'); editingAccId=null; }
+    function saveEditAccount(){ const a=state.accounts.find(x=>x.id===editingAccId); if(a){ a.name=document.getElementById('edit-acc-name-input').value.trim()||a.name; a.group=document.getElementById('edit-acc-group-input').value; persist(); } closeEditAccModal(); render(); }
+    function removeAccount(id){ if(!confirm('Hesap kaldırılsın mı?'))return; state.accounts=state.accounts.filter(a=>a.id!==id); persist(); render(); }
+
+    function openAccountDetail(id){ activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); pushNavTrap(); }
+    function renderAccountDetail(id){ const a=state.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • Hesap Detayı`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=state.txs.filter(t=>t.fromId===id||t.toId===id); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Hareket yok.</div></div>'; }
+
+    function openInitBalanceModal(id){ editingInitAccId=id; const a=state.accounts.find(x=>x.id===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=todayISO(); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=state.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function closeInitModal(){ document.getElementById('init-modal').classList.remove('open'); editingInitAccId=null; }
+    function saveInitBalance(){ const a=state.accounts.find(x=>x.id===editingInitAccId); const val=parseFloat(document.getElementById('init-balance-input').value)||0; a.initialBalance=val; state.txs=state.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0) state.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:state.txs.length+1,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value||'Başlangıç bakiyesi',isoDate:document.getElementById('init-date-input').value||todayISO(),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
+
+    function populateSelects(){ const o=state.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join(''); document.getElementById('tx-from').innerHTML=o; document.getElementById('tx-to').innerHTML=o; document.getElementById('tx-cat').innerHTML=state.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); }
+    function openTx(m,defFrom=null){ editingTxId=null; populateSelects(); setMode(m); document.getElementById('modal-title').textContent='Yeni İşlem'; document.getElementById('btn-modal-del').style.display='none'; document.getElementById('tx-date').value=todayISO(); document.getElementById('tx-amount').value=''; document.getElementById('tx-note').value=''; if(defFrom) document.getElementById('tx-from').value=defFrom; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function editTx(id){ const t=state.txs.find(x=>x.id===id); if(!t)return; editingTxId=id; populateSelects(); setMode(t.type); document.getElementById('modal-title').textContent='İşlemi Düzenle'; document.getElementById('btn-modal-del').style.display='block'; document.getElementById('tx-date').value=t.isoDate||todayISO(); document.getElementById('tx-amount').value=t.amount; document.getElementById('tx-from').value=t.fromId; if(t.toId) document.getElementById('tx-to').value=t.toId; if(t.category&&t.type!=='TRF') document.getElementById('tx-cat').value=t.category; document.getElementById('tx-note').value=t.note||''; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function closeModal(){ document.getElementById('modal').classList.remove('open'); editingTxId=null; }
+    function setMode(m){ mode=m; ['EXP','INC','TRF'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===m)); document.getElementById('wrap-to').style.display=m==='TRF'?'block':'none'; document.getElementById('wrap-cat').style.display=m==='TRF'?'none':'block'; }
+    function saveTx(){ const amount=parseFloat(document.getElementById('tx-amount').value); if(!amount||amount<=0)return; const isoDate=document.getElementById('tx-date').value||todayISO(); const rec={type:mode,amount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':document.getElementById('tx-cat').value,note:document.getElementById('tx-note').value.trim(),isoDate,date:formatDateTR(isoDate)}; if(editingTxId){ const i=state.txs.findIndex(x=>x.id===editingTxId); if(i!==-1) state.txs[i]={...state.txs[i],...rec}; } else state.txs.push({id:uid('tx'),seq:state.txs.length+1,...rec}); persist(); closeModal(); render(); }
+    function deleteTx(id){ if(!confirm('Silinsin mi?'))return; state.txs=state.txs.filter(x=>x.id!==id); persist(); render(); }
+    function deleteCurrentEditing(){ const id=editingTxId; closeModal(); deleteTx(id); }
+
+    function exportJSON(){ const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz-yedek.json'; a.click(); }
+    function triggerImportJSON(){ document.getElementById('import-json-input').click(); }
+    function handleImportJSON(ev){ const f=ev.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ const p=JSON.parse(String(r.result||'')); if(!Array.isArray(p.accounts)||!Array.isArray(p.txs)) return alert('Geçersiz JSON.'); if(!confirm('Mevcut verilerin üzerine yüklensin mi?'))return; state={accounts:p.accounts,categories:p.categories||[...DEFAULT_STATE.categories],txs:p.txs}; persist(); render(); alert('Yüklendi.'); }catch{ alert('Okunamadı.'); } }; r.readAsText(f,'utf-8'); ev.target.value=''; }
+    function exportCSV(){ const rows=[['Tarih','Tur','Kaynak','Hedef','Kategori','Tutar','Aciklama']]; sortTxsDesc(state.txs).forEach(t=>rows.push([formatDateTR(t.isoDate||t.date),t.type,getAccName(t.fromId),t.type==='TRF'?getAccName(t.toId):'',t.category,t.amount,t.note||''])); const csv=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n'); const b=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz.csv'; a.click(); }
+    function resetDemo(){ if(!confirm('Sıfırlansın mı?'))return; state=structuredClone(DEFAULT_STATE); persist(); switchView('accounts'); render(); }
+
+    function setSyncUI(st,txt){ document.getElementById('sync-dot').className='sync-dot '+st; document.getElementById('sync-status-text').textContent=txt; const ok=Boolean(cloudSession?.access_token); document.getElementById('btn-auth-toggle').textContent=ok?'Hesap':'Giriş'; const lo=document.getElementById('btn-logout-settings'); if(lo) lo.style.display=ok?'flex':'none'; const ci=document.getElementById('cloud-account-info'); if(ci) ci.textContent=ok?`Bağlı hesap: ${cloudSession.user?.email||''}`:'Henüz bulut oturumu açık değil (Yerel mod).'; }
+    function openAuthModal(){ document.getElementById('sb-url').value=cloudCfg.url||''; document.getElementById('sb-key').value=cloudCfg.key||''; document.getElementById('sb-email').value=cloudCfg.email||cloudSession?.user?.email||''; document.getElementById('sb-password').value=''; document.getElementById('auth-msg').textContent=''; document.getElementById('auth-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function closeAuthModal(){ document.getElementById('auth-modal').classList.remove('open'); }
+    async function cloudAuth(ep){ const url=document.getElementById('sb-url').value.trim().replace(/\/+$/,''); const key=document.getElementById('sb-key').value.trim(); const email=document.getElementById('sb-email').value.trim(); const password=document.getElementById('sb-password').value; if(!url||!key||!email||!password) throw new Error('Tüm alanları doldurun.'); cloudCfg={url,key,email}; localStorage.setItem(CLOUD_CFG_KEY,JSON.stringify(cloudCfg)); const r=await fetch(`${url}/auth/v1/${ep}`,{method:'POST',headers:{'Content-Type':'application/json','apikey':key},body:JSON.stringify({email,password})}); const d=await r.json(); if(!r.ok) throw new Error(d.msg||d.error_description||'Giriş hatası'); return d; }
+    async function cloudSignIn(){ try{ const d=await cloudAuth('token?grant_type=password'); cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); closeAuthModal(); await pullFromCloud(true); }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
+    async function cloudSignUp(){ try{ const d=await cloudAuth('signup'); if(d.access_token&&d.user){ cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); await pushToCloud(); closeAuthModal(); setSyncUI('online',`Bulut: ${d.user.email}`); } else { document.getElementById('auth-msg').style.color='#8ef2e2'; document.getElementById('auth-msg').textContent='E-postanızı doğrulayıp Giriş Yapın.'; } }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
+    function cloudLogout(){ if(!confirm('Çıkış yapılsın mı?'))return; cloudSession=null; localStorage.removeItem(CLOUD_SESSION_KEY); setSyncUI('offline','Yerel mod (Çıkış yapıldı)'); }
+    async function pullFromCloud(pushIfEmpty=false){ if(!cloudCfg.url||!cloudCfg.key||!cloudSession?.access_token) return setSyncUI('offline','Yerel mod (Çevrimdışı)'); setSyncUI('syncing','Buluttan çekiliyor...'); try{ const r=await fetch(`${cloudCfg.url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data`,{headers:{'apikey':cloudCfg.key,'Authorization':`Bearer ${cloudSession.access_token}`}}); const rows=await r.json(); if(Array.isArray(rows)&&rows[0]?.data){ state=rows[0].data; localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); render(); } else if(pushIfEmpty) await pushToCloud(); setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`); }catch{ setSyncUI('offline','Bulut erişilemedi (Yerel)'); } }
+    async function pushToCloud(){ if(!cloudCfg.url||!cloudCfg.key||!cloudSession?.access_token) return; setSyncUI('syncing','Buluta yazılıyor...'); try{ const r=await fetch(`${cloudCfg.url}/rest/v1/user_budgets?on_conflict=user_id`,{method:'POST',headers:{'Content-Type':'application/json','apikey':cloudCfg.key,'Authorization':`Bearer ${cloudSession.access_token}`,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:new Date().toISOString()})}); if(!r.ok) throw 0; setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`); }catch{ setSyncUI('offline','Senkron bekleyen (Yerel)'); } }
+    async function migrateLocalToCloud(){ if(!cloudSession?.access_token) return openAuthModal(); await pushToCloud(); alert('Yerel veriler buluta aktarıldı.'); }
+    async function syncNow(){ if(!cloudSession?.access_token) return openAuthModal(); await pullFromCloud(false); }
+
+    try{ const m=new Blob([JSON.stringify({name:'Aylık Bütçemiz',short_name:'Bütçemiz',start_url:'.',display:'standalone',background_color:'#08232d',theme_color:'#08232d'})],{type:'application/manifest+json'}); document.getElementById('pwa-manifest-link').href=URL.createObjectURL(m); }catch{}
+
+    if(cloudSession?.access_token) pullFromCloud(false); else setSyncUI('offline','Yerel mod (Çevrimdışı)');
+    render();
+  </script>
+</body>
+</html>
