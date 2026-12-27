@@ -264,25 +264,6 @@
         border-color: rgba(37,161,142,0.35);
         color: #9bf5e6;
       }
-      .dock-actions {
-        margin-top: auto;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-        padding-top: 10px;
-      }
-      .dock-actions button {
-        padding: 9px 8px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        background: var(--panel-2);
-        color: var(--text);
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-      .dock-actions .dock-inc { color: var(--green); border-color: rgba(56,183,120,0.35); }
-      .dock-actions .dock-exp { color: var(--red); border-color: rgba(217,75,75,0.35); }
 
       .desktop-accounts-pane {
         min-height: 0;
@@ -528,10 +509,6 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Ayarlar</span>
       </button>
-      <div class="dock-actions">
-        <button class="dock-inc" onclick="desktopSetMode('INC')">+ Gelir</button>
-        <button class="dock-exp" onclick="desktopSetMode('EXP')">- Gider</button>
-      </div>
     </aside>
 
     <div class="desktop-accounts-pane" id="desktop-accounts-pane">
