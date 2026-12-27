@@ -72,9 +72,10 @@
     .rpt-bar-fill.inc { background: var(--green); }
     .rpt-bar-fill.both { background: var(--accent); }
     .tx-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; justify-content: flex-end; }
     .mini-btn { padding: 4px 8px; font-size: 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; }
     .mini-btn.del { color: #ff8080; border-color: rgba(217,75,75,0.35); }
+    .inline-grp-select { padding: 4px 6px; font-size: 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); max-width: 145px; }
     .acc-detail-card { margin: 14px; background: var(--panel); border-radius: 14px; padding: 16px; border: 1px solid var(--border); }
     .acc-detail-bal { font-size: 26px; font-weight: 700; margin: 6px 0 4px; }
     .init-bar { display: flex; justify-content: space-between; align-items: center; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin: 10px 0 12px; font-size: 12px; gap: 8px; }
@@ -405,6 +406,7 @@
       body.desktop-ready:not(.desktop-subview) #view-settings-periods,
       body.desktop-ready:not(.desktop-subview) #view-settings-categories,
       body.desktop-ready:not(.desktop-subview) #view-settings-accounts,
+      body.desktop-ready:not(.desktop-subview) #view-settings-groups,
       body.desktop-ready:not(.desktop-subview) #view-settings-data {
         display: none !important;
       }
@@ -412,6 +414,7 @@
       body.desktop-ready.desktop-subview #view-settings-periods,
       body.desktop-ready.desktop-subview #view-settings-categories,
       body.desktop-ready.desktop-subview #view-settings-accounts,
+      body.desktop-ready.desktop-subview #view-settings-groups,
       body.desktop-ready.desktop-subview #view-settings-data {
         margin: 0;
         max-width: 720px;
@@ -556,6 +559,10 @@
             <div><div class="settings-menu-title">Hesap Yönetimi</div><div class="row-sub" id="set-acc-sub">Yeni hesap ekle, ismini düzenle veya kaldır</div></div>
             <span style="color:var(--muted);font-size:20px;">›</span>
           </div>
+          <div class="settings-menu-item" onclick="openSettingsGroups()">
+            <div><div class="settings-menu-title">Hesap Grupları</div><div class="row-sub" id="set-grp-sub">Grup ekle, düzenle, sil ve hesap taşı</div></div>
+            <span style="color:var(--muted);font-size:20px;">›</span>
+          </div>
           <div class="settings-menu-item" onclick="openSettingsData()">
             <div><div class="settings-menu-title">Veri ve Yedekleme</div><div class="row-sub">JSON yedek, içe aktar, bulut hesabı ve sıfırla</div></div>
             <span style="color:var(--muted);font-size:20px;">›</span>
@@ -688,13 +695,32 @@
         <div class="acc-add-box">
           <label class="fld">Hesap Adı</label><input id="new-acc-name" type="text" placeholder="Örn: Ziraat Bankası, Yedek Nakit" />
           <label class="fld">Hesap Grubu</label>
-          <select id="new-acc-group"><option value="NAKİT">NAKİT</option><option value="BANKA" selected>BANKA</option><option value="KREDİ KARTI">KREDİ KARTI</option></select>
+          <select id="new-acc-group"></select>
           <label class="fld">Başlangıç Bakiyesi (₺)</label><input id="new-acc-init" type="number" step="0.01" placeholder="Örn: 0" />
           <button class="action save" style="margin-bottom:0;" onclick="addAccount()">Hesap Ekle</button>
         </div>
         <div class="section">
           <div class="group-hdr"><span>MEVCUT HESAPLAR</span><span id="acc-manage-count">0 hesap</span></div>
           <div id="acc-manage-list"></div>
+        </div>
+      </div>
+
+      <div id="view-settings-groups" style="display:none;">
+        <div class="acc-add-box">
+          <div class="modal-title" style="margin-bottom:6px;">Yeni Hesap Grubu Ekle</div>
+          <label class="fld">Grup Adı</label>
+          <input id="new-grp-name" type="text" placeholder="Örn: BİRİKİM, YATIRIM, DÖVİZ" onkeydown="if(event.key==='Enter'){event.preventDefault();addAccountGroup();}" />
+          <button class="action save" style="margin-bottom:0;" onclick="addAccountGroup()">Grup Ekle</button>
+        </div>
+
+        <div class="section">
+          <div class="group-hdr"><span>MEVCUT HESAP GRUPLARI</span><span id="grp-manage-count">0 grup</span></div>
+          <div id="grp-manage-list"></div>
+        </div>
+
+        <div class="section">
+          <div class="group-hdr"><span>HESAPLARI GRUPLAR ARASI TAŞI</span><span id="grp-move-count">0 hesap</span></div>
+          <div id="grp-accounts-move-list"></div>
         </div>
       </div>
 
@@ -762,8 +788,17 @@
       <div class="modal-title">Hesap Adını Düzenle</div>
       <label class="fld">Yeni Hesap Adı</label><input id="edit-acc-name-input" type="text" />
       <label class="fld">Hesap Grubu</label>
-      <select id="edit-acc-group-input"><option value="NAKİT">NAKİT</option><option value="BANKA">BANKA</option><option value="KREDİ KARTI">KREDİ KARTI</option></select>
+      <select id="edit-acc-group-input"></select>
       <button class="action save" onclick="saveEditAccount()">KAYDET</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="edit-grp-modal" onclick="if(event.target===this)closeEditGrpModal()">
+    <div class="modal">
+      <div class="modal-title">Hesap Grubunu Düzenle</div>
+      <label class="fld">Yeni Grup Adı</label>
+      <input id="edit-grp-name-input" type="text" enterkeyhint="done" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditGroup();}" />
+      <button class="action save" onclick="saveEditGroup()">KAYDET</button>
     </div>
   </div>
 
@@ -824,6 +859,8 @@
       key: 'sb_publishable_ISjG1H108kJ7be11roDbcQ_nw5x6CdP'
     };
 
+    const DEFAULT_ACCOUNT_GROUPS = ['NAKİT', 'BANKA', 'KREDİ KARTI'];
+
     const DEFAULT_ACCOUNTS = [
       { id: 'cash', group: 'NAKİT', name: 'Nakit Hesabım', initialBalance: 0.00 },
       { id: 'isbank', group: 'BANKA', name: 'İş Bankası Hesabım', initialBalance: 0.00 },
@@ -839,6 +876,19 @@
       'BORÇ ALACAK VERECEK','TRANSFER'
     ];
 
+    function normalizeAccountGroups(groups, accounts) {
+      const list = Array.isArray(groups) ? groups.map(g => String(g || '').trim()).filter(Boolean) : [];
+      const set = new Set(list.length ? list : DEFAULT_ACCOUNT_GROUPS);
+      if (Array.isArray(accounts)) {
+        for (const a of accounts) {
+          const g = String(a?.group || '').trim();
+          if (g) set.add(g);
+        }
+      }
+      if (!set.size) DEFAULT_ACCOUNT_GROUPS.forEach(g => set.add(g));
+      return Array.from(set);
+    }
+
     function makeDefaultState() {
       const pId = 'p_' + Date.now();
       return {
@@ -848,6 +898,7 @@
             id: pId,
             name: 'Aralık 2026 Ekstre',
             closed: false,
+            accountGroups: [...DEFAULT_ACCOUNT_GROUPS],
             accounts: structuredClone(DEFAULT_ACCOUNTS),
             categories: [...DEFAULT_CATEGORIES],
             txs: []
@@ -859,19 +910,28 @@
     function normalizeState(rawObj) {
       if (!rawObj || typeof rawObj !== 'object') return makeDefaultState();
       if (Array.isArray(rawObj.periods) && rawObj.periods.length) {
-        const periods = rawObj.periods.map((p, idx) => ({
-          id: p.id || `p_${idx}_${Date.now()}`,
-          name: p.name || `Dönem ${idx + 1}`,
-          closed: Boolean(p.closed),
-          accounts: Array.isArray(p.accounts) && p.accounts.length ? p.accounts : structuredClone(DEFAULT_ACCOUNTS),
-          categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
-          txs: Array.isArray(p.txs) ? p.txs : []
-        }));
+        const periods = rawObj.periods.map((p, idx) => {
+          const accounts = Array.isArray(p.accounts) && p.accounts.length ? p.accounts : structuredClone(DEFAULT_ACCOUNTS);
+          const accountGroups = normalizeAccountGroups(p.accountGroups, accounts);
+          const fallbackGrp = accountGroups[0] || 'BANKA';
+          accounts.forEach(a => { if (!a.group) a.group = fallbackGrp; });
+          return {
+            id: p.id || `p_${idx}_${Date.now()}`,
+            name: p.name || `Dönem ${idx + 1}`,
+            closed: Boolean(p.closed),
+            accountGroups,
+            accounts,
+            categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
+            txs: Array.isArray(p.txs) ? p.txs : []
+          };
+        });
         const activePeriodId = periods.some(p => p.id === rawObj.activePeriodId) ? rawObj.activePeriodId : periods[periods.length - 1].id;
         periods.forEach(p => { p.closed = p.id !== activePeriodId; });
         return { activePeriodId, periods };
       }
       const pId = 'p_legacy_' + Date.now();
+      const accounts = Array.isArray(rawObj.accounts) && rawObj.accounts.length ? rawObj.accounts : structuredClone(DEFAULT_ACCOUNTS);
+      const accountGroups = normalizeAccountGroups(rawObj.accountGroups, accounts);
       return {
         activePeriodId: pId,
         periods: [
@@ -879,7 +939,8 @@
             id: pId,
             name: 'Mevcut Dönem',
             closed: false,
-            accounts: Array.isArray(rawObj.accounts) && rawObj.accounts.length ? rawObj.accounts : structuredClone(DEFAULT_ACCOUNTS),
+            accountGroups,
+            accounts,
             categories: Array.isArray(rawObj.categories) && rawObj.categories.length ? rawObj.categories : [...DEFAULT_CATEGORIES],
             txs: Array.isArray(rawObj.txs) ? rawObj.txs : []
           }
@@ -889,7 +950,7 @@
 
     let state = loadState();
     let mode = 'EXP', reportMode = 'EXP', currentView = 'accounts', activeAccountId = null;
-    let editingTxId = null, editingInitAccId = null, editingAccId = null, editingPeriodId = null;
+    let editingTxId = null, editingInitAccId = null, editingAccId = null, editingGrpName = null, editingPeriodId = null;
     let carryDraftMap = {};
     let filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL' };
     const savedCfg = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}') || {};
@@ -917,6 +978,7 @@
       if (document.getElementById('modal').classList.contains('open')) { closeModal(); return true; }
       if (document.getElementById('init-modal').classList.contains('open')) { closeInitModal(); return true; }
       if (document.getElementById('edit-acc-modal').classList.contains('open')) { closeEditAccModal(); return true; }
+      if (document.getElementById('edit-grp-modal').classList.contains('open')) { closeEditGrpModal(); return true; }
       if (document.getElementById('edit-period-modal').classList.contains('open')) { closeEditPeriodModal(); return true; }
       return false;
     }
@@ -998,7 +1060,7 @@
     }
     function calcAccountBalance(accId) { return calcPeriodAccountBalance(getActivePeriod(), accId); }
 
-    function hideAllViews() { ['view-accounts','view-tx','view-report','view-account-detail','view-settings','view-settings-periods','view-settings-categories','view-settings-accounts','view-settings-data'].forEach(id => document.getElementById(id).style.display = 'none'); }
+    function hideAllViews() { ['view-accounts','view-tx','view-report','view-account-detail','view-settings','view-settings-periods','view-settings-categories','view-settings-accounts','view-settings-groups','view-settings-data'].forEach(id => document.getElementById(id).style.display = 'none'); }
     function getTxSortDate(t) { return t.isoDate || normalizeISO(t.date) || ''; }
     function sortTxsDesc(arr) {
       return arr.slice().sort((a,b) => {
@@ -1205,6 +1267,7 @@
         id: newId,
         name,
         closed: true,
+        accountGroups: [...ref.accountGroups],
         accounts: ref.accounts.map(a => ({ ...a, initialBalance: 0 })),
         categories: [...ref.categories],
         txs: []
@@ -1356,19 +1419,39 @@
       }).join('');
     }
 
+    function populateGroupSelects() {
+      const p = getActivePeriod();
+      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
+      const opts = groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+      const addSel = document.getElementById('new-acc-group');
+      if (addSel) {
+        const prev = addSel.value;
+        addSel.innerHTML = opts;
+        if (groups.includes(prev)) addSel.value = prev;
+      }
+      const editSel = document.getElementById('edit-acc-group-input');
+      if (editSel) {
+        const prev = editSel.value;
+        editSel.innerHTML = opts;
+        if (groups.includes(prev)) editSel.value = prev;
+      }
+    }
+
     function render() {
       renderPeriodLabel();
       const p = getActivePeriod();
+      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
+      populateGroupSelects();
       const inc = p.txs.filter(t=>t.type==='INC'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
       const exp = p.txs.filter(t=>t.type==='EXP'&&!t.isOpeningBalance).reduce((a,b)=>a+b.amount,0);
       document.getElementById('sum-inc').textContent = fmt(inc);
       document.getElementById('sum-exp').textContent = fmt(exp);
       renderPeriodNet(inc, exp);
-      document.getElementById('accounts-list').innerHTML = ['NAKİT','BANKA','KREDİ KARTI'].map(g => {
+      document.getElementById('accounts-list').innerHTML = groups.map(g => {
         const items = p.accounts.filter(a=>a.group===g);
         if (!items.length) return '';
         const total = items.reduce((s,a)=>s+calcAccountBalance(a.id),0);
-        return `<div class="section"><div class="group-hdr"><span>${g}</span><span>${fmt(total)}</span></div>` + items.map(a=>`<div class="row clickable" onclick="openAccountDetail('${a.id}')"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">Başlangıç: ${fmt(a.initialBalance)} • Hareketler ›</div></div><div class="amt">${fmt(calcAccountBalance(a.id))}</div></div>`).join('') + '</div>';
+        return `<div class="section"><div class="group-hdr"><span>${escapeHtml(g)}</span><span>${fmt(total)}</span></div>` + items.map(a=>`<div class="row clickable" onclick="openAccountDetail('${a.id}')"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">Başlangıç: ${fmt(a.initialBalance)} • Hareketler ›</div></div><div class="amt">${fmt(calcAccountBalance(a.id))}</div></div>`).join('') + '</div>';
       }).join('');
       populateFilterSelects();
       const activeFlt = hasActiveFilters();
@@ -1397,19 +1480,22 @@
       document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Sırala / Aktif Seç / Devret`;
       document.getElementById('set-cat-sub').textContent = `${p.categories.length} kategori • Ekle / Çıkar`;
       document.getElementById('set-acc-sub').textContent = `${p.accounts.length} hesap • Ekle / Düzenle / Kaldır`;
+      document.getElementById('set-grp-sub').textContent = `${groups.length} grup • Ekle / Düzenle / Sil / Taşı`;
       if (currentView==='account-detail' && activeAccountId) renderAccountDetail(activeAccountId);
       if (currentView==='report') renderReport();
       if (currentView==='settings-periods') renderPeriods();
       if (currentView==='settings-categories') renderCategories();
       if (currentView==='settings-accounts') renderManageAccounts();
+      if (currentView==='settings-groups') renderManageGroups();
       syncDesktopLayoutClass();
       desktopSyncForm();
     }
 
-    function openSettings(){ currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Ayarlar'; document.getElementById('hdr-sub').textContent='Dönem, Kategori, Hesap ve Veri'; ['nav-accounts','nav-tx','nav-report'].forEach(id=>document.getElementById(id).classList.remove('active')); if (isDesktopLayout()) { ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'settings')); document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-subview', 'desktop-settings-detail'); document.body.classList.add('desktop-settings-menu'); } pushNavTrap(); }
+    function openSettings(){ currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Ayarlar'; document.getElementById('hdr-sub').textContent='Dönem, Kategori, Hesap, Grup ve Veri'; ['nav-accounts','nav-tx','nav-report'].forEach(id=>document.getElementById(id).classList.remove('active')); if (isDesktopLayout()) { ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'settings')); document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-subview', 'desktop-settings-detail'); document.body.classList.add('desktop-settings-menu'); } pushNavTrap(); }
     function openSettingsPeriods(){ currentView='settings-periods'; hideAllViews(); document.getElementById('view-settings-periods').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Dönem Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Dönem Paketleri'; renderPeriods(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Dönem Yönetimi'; } pushNavTrap(); }
     function openSettingsCategories(){ currentView='settings-categories'; hideAllViews(); document.getElementById('view-settings-categories').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Kategori Seç'; document.getElementById('hdr-sub').textContent='Ayarlar › Kategoriler'; renderCategories(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Kategori Seç'; } pushNavTrap(); }
-    function openSettingsAccounts(){ currentView='settings-accounts'; hideAllViews(); document.getElementById('view-settings-accounts').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Hesaplar'; renderManageAccounts(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Hesap Yönetimi'; } pushNavTrap(); }
+    function openSettingsAccounts(){ currentView='settings-accounts'; hideAllViews(); document.getElementById('view-settings-accounts').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Hesaplar'; populateGroupSelects(); renderManageAccounts(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Hesap Yönetimi'; } pushNavTrap(); }
+    function openSettingsGroups(){ currentView='settings-groups'; hideAllViews(); document.getElementById('view-settings-groups').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Grupları'; document.getElementById('hdr-sub').textContent='Ayarlar › Grup Yönetimi ve Hesap Taşıma'; renderManageGroups(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Hesap Grupları'; } pushNavTrap(); }
     function openSettingsData(){ currentView='settings-data'; hideAllViews(); document.getElementById('view-settings-data').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Veri ve Yedekleme'; document.getElementById('hdr-sub').textContent='Ayarlar › Yedek, Bulut ve Sıfırlama'; if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Veri ve Yedekleme'; } pushNavTrap(); }
     function goBack(){ if (currentView.startsWith('settings-')) openSettings(); else switchView('accounts'); }
     function switchView(v){
@@ -1443,12 +1529,136 @@
     function addCategory(){ const p=getActivePeriod(); const el=document.getElementById('new-cat-input'); const v=el.value.trim(); if(!v)return; p.categories.push(v); el.value=''; persist(); render(); }
     function removeCategory(i){ const p=getActivePeriod(); if(!confirm('Silinsin mi?'))return; p.categories.splice(i,1); persist(); render(); }
 
-    function renderManageAccounts(){ const p=getActivePeriod(); document.getElementById('acc-manage-count').textContent=`${p.accounts.length} hesap`; document.getElementById('acc-manage-list').innerHTML=p.accounts.map(a=>`<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">${a.group}</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditAccModal('${a.id}')">Düzenle</button><button class="mini-btn del" onclick="removeAccount('${a.id}')">Kaldır</button></div></div>`).join(''); }
-    function addAccount(){ const p=getActivePeriod(); const n=document.getElementById('new-acc-name').value.trim(); if(!n)return; const initVal=parseFloat(document.getElementById('new-acc-init').value)||0; const accId=uid('acc'); p.accounts.push({id:accId,group:document.getElementById('new-acc-group').value,name:n,initialBalance:initVal}); if(initVal!==0) p.txs.push({id:'open_'+accId+'_'+Date.now(),seq:0,type:initVal>=0?'INC':'EXP',amount:Math.abs(initVal),fromId:accId,toId:accId,category:'NAKİT',note:'Başlangıç bakiyesi',isoDate:todayISO(),date:formatDateTR(todayISO()),isOpeningBalance:true}); document.getElementById('new-acc-name').value=''; document.getElementById('new-acc-init').value=''; persist(); render(); }
-    function openEditAccModal(id){ const p=getActivePeriod(); editingAccId=id; const a=p.accounts.find(x=>x.id===id); document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').value=a.group; document.getElementById('edit-acc-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
+    function renderManageAccounts(){ const p=getActivePeriod(); document.getElementById('acc-manage-count').textContent=`${p.accounts.length} hesap`; document.getElementById('acc-manage-list').innerHTML=p.accounts.map(a=>`<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">${escapeHtml(a.group)}</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditAccModal('${a.id}')">Düzenle</button><button class="mini-btn del" onclick="removeAccount('${a.id}')">Kaldır</button></div></div>`).join(''); }
+    function addAccount(){ const p=getActivePeriod(); const groups=normalizeAccountGroups(p.accountGroups,p.accounts); const n=document.getElementById('new-acc-name').value.trim(); if(!n)return; const initVal=parseFloat(document.getElementById('new-acc-init').value)||0; const accId=uid('acc'); const grp=document.getElementById('new-acc-group').value||groups[0]||'BANKA'; p.accounts.push({id:accId,group:grp,name:n,initialBalance:initVal}); if(initVal!==0) p.txs.push({id:'open_'+accId+'_'+Date.now(),seq:0,type:initVal>=0?'INC':'EXP',amount:Math.abs(initVal),fromId:accId,toId:accId,category:'NAKİT',note:'Başlangıç bakiyesi',isoDate:todayISO(),date:formatDateTR(todayISO()),isOpeningBalance:true}); document.getElementById('new-acc-name').value=''; document.getElementById('new-acc-init').value=''; persist(); render(); }
+    function openEditAccModal(id){ const p=getActivePeriod(); editingAccId=id; const a=p.accounts.find(x=>x.id===id); populateGroupSelects(); document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').value=a.group; document.getElementById('edit-acc-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeEditAccModal(){ document.getElementById('edit-acc-modal').classList.remove('open'); editingAccId=null; }
     function saveEditAccount(){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===editingAccId); if(a){ a.name=document.getElementById('edit-acc-name-input').value.trim()||a.name; a.group=document.getElementById('edit-acc-group-input').value; persist(); } closeEditAccModal(); render(); }
     function removeAccount(id){ const p=getActivePeriod(); if(!confirm('Hesap kaldırılsın mı?'))return; p.accounts=p.accounts.filter(a=>a.id!==id); persist(); render(); }
+
+    function addAccountGroup() {
+      const p = getActivePeriod();
+      const input = document.getElementById('new-grp-name');
+      const name = String(input?.value || '').trim().toLocaleUpperCase('tr-TR');
+      if (!name) return;
+      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
+      if (groups.some(g => g.toLocaleUpperCase('tr-TR') === name)) {
+        alert('Bu hesap grubu zaten mevcut.');
+        return;
+      }
+      groups.push(name);
+      p.accountGroups = groups;
+      input.value = '';
+      persist();
+      render();
+    }
+
+    function moveAccountGroup(index, delta) {
+      const p = getActivePeriod();
+      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
+      const target = index + delta;
+      if (target < 0 || target >= groups.length) return;
+      const tmp = groups[index];
+      groups[index] = groups[target];
+      groups[target] = tmp;
+      p.accountGroups = groups;
+      persist();
+      render();
+    }
+
+    function openEditGroupModal(groupName) {
+      editingGrpName = groupName;
+      document.getElementById('edit-grp-name-input').value = groupName;
+      document.getElementById('edit-grp-modal').classList.add('open');
+      if (historyReady) pushNavTrap();
+    }
+
+    function closeEditGrpModal() {
+      document.getElementById('edit-grp-modal').classList.remove('open');
+      editingGrpName = null;
+    }
+
+    function saveEditGroup() {
+      const p = getActivePeriod();
+      const oldName = editingGrpName;
+      const nextName = String(document.getElementById('edit-grp-name-input').value || '').trim().toLocaleUpperCase('tr-TR');
+      if (!oldName || !nextName) return;
+      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
+      const dup = groups.some(g => g !== oldName && g.toLocaleUpperCase('tr-TR') === nextName);
+      if (dup) {
+        alert('Bu isimde başka bir hesap grubu zaten var.');
+        return;
+      }
+      p.accountGroups = groups.map(g => (g === oldName ? nextName : g));
+      p.accounts.forEach(a => { if (a.group === oldName) a.group = nextName; });
+      persist();
+      closeEditGrpModal();
+      render();
+    }
+
+    function removeAccountGroup(groupName) {
+      const p = getActivePeriod();
+      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
+      if (groups.length <= 1) return alert('En az bir hesap grubu kalmalıdır.');
+      const accCount = p.accounts.filter(a => a.group === groupName).length;
+      const fallback = groups.find(g => g !== groupName) || 'BANKA';
+      const msg = accCount > 0
+        ? `"${groupName}" grubundaki ${accCount} hesap "${fallback}" grubuna taşansın ve grup silinsin mi?`
+        : `"${groupName}" grubu silinsin mi?`;
+      if (!confirm(msg)) return;
+      p.accounts.forEach(a => { if (a.group === groupName) a.group = fallback; });
+      p.accountGroups = groups.filter(g => g !== groupName);
+      persist();
+      render();
+    }
+
+    function moveAccountToGroup(accId, targetGroup) {
+      const p = getActivePeriod();
+      const acc = p.accounts.find(a => a.id === accId);
+      if (!acc || !targetGroup) return;
+      acc.group = targetGroup;
+      persist();
+      render();
+    }
+
+    function renderManageGroups() {
+      const p = getActivePeriod();
+      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
+      p.accountGroups = groups;
+      document.getElementById('grp-manage-count').textContent = `${groups.length} grup`;
+      document.getElementById('grp-manage-list').innerHTML = groups.map((g, idx) => {
+        const count = p.accounts.filter(a => a.group === g).length;
+        const safeG = encodeURIComponent(g);
+        return `<div class="row">
+          <div class="row-main">
+            <div>${escapeHtml(g)}</div>
+            <div class="row-sub">${count} hesap</div>
+          </div>
+          <div class="row-actions">
+            <button class="mini-btn" onclick="moveAccountGroup(${idx},-1)">↑</button>
+            <button class="mini-btn" onclick="moveAccountGroup(${idx},1)">↓</button>
+            <button class="mini-btn" onclick="openEditGroupModal(decodeURIComponent('${safeG}'))">Düzenle</button>
+            <button class="mini-btn del" onclick="removeAccountGroup(decodeURIComponent('${safeG}'))">Sil</button>
+          </div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('grp-move-count').textContent = `${p.accounts.length} hesap`;
+      document.getElementById('grp-accounts-move-list').innerHTML = p.accounts.length
+        ? p.accounts.map(a => {
+            const opts = groups.map(g => `<option value="${escapeHtml(g)}" ${a.group === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('');
+            return `<div class="row">
+              <div class="row-main">
+                <div>${escapeHtml(a.name)}</div>
+                <div class="row-sub">Mevcut grup: ${escapeHtml(a.group)}</div>
+              </div>
+              <div class="row-actions">
+                <select class="inline-grp-select" onchange="moveAccountToGroup('${a.id}', this.value)">${opts}</select>
+              </div>
+            </div>`;
+          }).join('')
+        : '<div class="row"><div class="row-sub">Hesap bulunmuyor.</div></div>';
+    }
 
     function openAccountDetail(id){ activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail'); document.body.classList.add('desktop-subview'); document.getElementById('desktop-side-title').textContent='Hesap Hareketleri'; } pushNavTrap(); }
     function renderAccountDetail(id){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • ${p.name}`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=p.txs.filter(t=>t.type==='TRF'?(t.fromId===id||t.toId===id):t.fromId===id); const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0); const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0); document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Bu hesapta hareket yok.</div></div>'; }
@@ -1470,7 +1680,7 @@
     function triggerImportJSON(){ document.getElementById('import-json-input').click(); }
     function handleImportJSON(ev){ const f=ev.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ const p=JSON.parse(String(r.result||'')); if(!Array.isArray(p.periods)&&(!Array.isArray(p.accounts)||!Array.isArray(p.txs))) return alert('Geçersiz JSON.'); if(!confirm('Mevcut verilerin üzerine yüklensin mi?'))return; state=normalizeState(p); persist(); render(); alert('Yüklendi.'); }catch{ alert('Okunamadı.'); } }; r.readAsText(f,'utf-8'); ev.target.value=''; }
     function exportCSV(){ const p=getActivePeriod(); const rows=[['Donem','Tarih','Tur','Kaynak','Hedef','Kategori','Tutar','Aciklama']]; sortTxsDesc(p.txs).forEach(t=>rows.push([p.name,formatDateTR(t.isoDate||t.date),t.type,getAccName(t.fromId),t.type==='TRF'?getAccName(t.toId):'',t.category,t.amount,t.note||''])); const csv=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n'); const b=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz.csv'; a.click(); }
-    function resetDemo(){ const p=getActivePeriod(); if(!confirm(`"${p.name}" dönemindeki işlemler ve başlangıç bakiyeleri sıfırlansın mı?`))return; p.accounts=structuredClone(DEFAULT_ACCOUNTS); p.categories=[...DEFAULT_CATEGORIES]; p.txs=[]; persist(); switchView('accounts'); render(); }
+    function resetDemo(){ const p=getActivePeriod(); if(!confirm(`"${p.name}" dönemindeki işlemler ve başlangıç bakiyeleri sıfırlansın mı?`))return; p.accountGroups=[...DEFAULT_ACCOUNT_GROUPS]; p.accounts=structuredClone(DEFAULT_ACCOUNTS); p.categories=[...DEFAULT_CATEGORIES]; p.txs=[]; persist(); switchView('accounts'); render(); }
 
     function setSyncUI(st,txt){
       const dot=document.getElementById('sync-dot');
