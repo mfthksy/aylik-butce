@@ -11,16 +11,9 @@
   <title>AYLIK BÜTÇEMİZ</title>
   <style>
     :root {
-      --bg: #08232d;
-      --panel: #111618;
-      --panel-2: #182023;
-      --text: #e6ecee;
-      --muted: #8e9ea4;
-      --accent: #25a18e;
-      --green: #38b778;
-      --red: #d94b4b;
-      --amber: #e0a938;
-      --border: rgba(255,255,255,0.08);
+      --bg: #08232d; --panel: #111618; --panel-2: #182023; --text: #e6ecee;
+      --muted: #8e9ea4; --accent: #25a18e; --green: #38b778; --red: #d94b4b;
+      --amber: #e0a938; --border: rgba(255,255,255,0.08);
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 88px; }
@@ -79,7 +72,6 @@
     .settings-card-box { background: var(--panel); margin: 14px; border-radius: 14px; border: 1px solid var(--border); overflow: hidden; }
     .settings-menu-item { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px; cursor: pointer; border-top: 1px solid var(--border); }
     .settings-menu-item:first-child { border-top: none; }
-    .settings-menu-item:active { background: rgba(255,255,255,0.05); }
     .settings-menu-title { font-weight: 600; font-size: 15px; }
     .cat-add-bar { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--panel); margin: 14px; border-radius: 14px; border: 1px solid var(--border); }
     .cat-add-bar input, .cat-add-bar button { width: 100%; margin-bottom: 0; }
@@ -414,7 +406,7 @@
     const formatDateTR = s => (/^\d{4}-\d{2}-\d{2}$/.test(s||'')) ? s.split('-').reverse().join('.') : (s||'');
     const fmt = n => Number(n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₺';
     const fmtSigned = n => { const num = Number(n||0); return (num > 0 ? '+' : '') + fmt(num); };
-    const escapeHtml = s => String(s??'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
+    const escapeHtml = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
     function loadState() {
       try {
@@ -534,7 +526,7 @@
     function saveEditAccount(){ const a=state.accounts.find(x=>x.id===editingAccId); if(a){ a.name=document.getElementById('edit-acc-name-input').value.trim()||a.name; a.group=document.getElementById('edit-acc-group-input').value; persist(); } closeEditAccModal(); render(); }
     function removeAccount(id){ if(!confirm('Hesap kaldırılsın mı?'))return; state.accounts=state.accounts.filter(a=>a.id!==id); persist(); render(); }
     function openAccountDetail(id){ activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); pushNavTrap(); }
-    function renderAccountDetail(id){ const a=state.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • Hesap Detayı`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=state.txs.filter(t=>t.fromId===id||t.toId===id); const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0); const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0); document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Hareket yok.</div></div>'; }
+    function renderAccountDetail(id){ const a=state.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • Hesap Detayı`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=state.txs.filter(t=>t.fromId===id||t.toId===id); const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0); const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0); document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Bu hesapta hareket yok.</div></div>'; }
     function openInitBalanceModal(id){ editingInitAccId=id; const a=state.accounts.find(x=>x.id===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=todayISO(); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=state.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeInitModal(){ document.getElementById('init-modal').classList.remove('open'); editingInitAccId=null; }
     function saveInitBalance(){ const a=state.accounts.find(x=>x.id===editingInitAccId); const val=parseFloat(document.getElementById('init-balance-input').value)||0; a.initialBalance=val; state.txs=state.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0) state.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:state.txs.length+1,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value||'Başlangıç bakiyesi',isoDate:document.getElementById('init-date-input').value||todayISO(),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
@@ -543,7 +535,7 @@
     function editTx(id){ const t=state.txs.find(x=>x.id===id); if(!t)return; editingTxId=id; populateSelects(); setMode(t.type); document.getElementById('modal-title').textContent='İşlemi Düzenle'; document.getElementById('btn-modal-del').style.display='block'; document.getElementById('tx-date').value=t.isoDate||todayISO(); document.getElementById('tx-amount').value=t.amount; document.getElementById('tx-from').value=t.fromId; if(t.toId) document.getElementById('tx-to').value=t.toId; if(t.category&&t.type!=='TRF') document.getElementById('tx-cat').value=t.category; document.getElementById('tx-note').value=t.note||''; document.getElementById('modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeModal(){ document.getElementById('modal').classList.remove('open'); editingTxId=null; }
     function setMode(m){ mode=m; ['EXP','INC','TRF'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===m)); document.getElementById('wrap-to').style.display=m==='TRF'?'block':'none'; document.getElementById('wrap-cat').style.display=m==='TRF'?'none':'block'; }
-    function saveTx(){ const amount=parseFloat(document.getElementById('tx-amount').value); if(!amount||amount<=0)return; const isoDate=document.getElementById('tx-date').value||todayISO(); const rec={type:mode,amount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':document.getElementById('tx-cat').value,note:document.getElementById('tx-note').value.trim(),isoDate,date:formatDateTR(isoDate)}; if(editingTxId){ const i=state.txs.findIndex(x=>x.id===editingTxId); if(i!==-1) state.txs[i]={...state.txs[i],...rec}; } else state.txs.push({id:uid('tx'),seq:state.txs.length+1,...rec}); persist(); closeModal(); render(); }
+    function saveTx(){ const amount=parseFloat(document.getElementById('tx-amount').value); if(!amount||amount<=0)return; const isoDate=document.getElementById('tx-date').value||todayISO(); const maxSeq=state.txs.reduce((m,x)=>Math.max(m,Number(x.seq||0)),0); const rec={type:mode,amount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':document.getElementById('tx-cat').value,note:document.getElementById('tx-note').value.trim(),isoDate,date:formatDateTR(isoDate)}; if(editingTxId){ const i=state.txs.findIndex(x=>x.id===editingTxId); if(i!==-1) state.txs[i]={...state.txs[i],...rec}; } else state.txs.push({id:uid('tx'),seq:maxSeq+1,...rec}); persist(); closeModal(); render(); }
     function deleteTx(id){ if(!confirm('Silinsin mi?'))return; state.txs=state.txs.filter(x=>x.id!==id); persist(); render(); }
     function deleteCurrentEditing(){ const id=editingTxId; closeModal(); deleteTx(id); }
     function exportJSON(){ const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz-yedek.json'; a.click(); }
@@ -556,6 +548,7 @@
     function openAuthModal(){ document.getElementById('sb-email').value=cloudCfg.email||cloudSession?.user?.email||''; document.getElementById('sb-password').value=''; document.getElementById('auth-msg').textContent=''; document.getElementById('auth-note').textContent='Hem telefondan hem bilgisayardan aynı e-posta ve şifre ile giriş yapın.'; document.getElementById('auth-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeAuthModal(){ document.getElementById('auth-modal').classList.remove('open'); }
     function continueOffline(){ localStorage.setItem(OFFLINE_OPT_KEY,'1'); closeAuthModal(); setSyncUI('offline','Yerel mod (Çevrimdışı)'); }
+    function getCloudHeaders(){ return {'Content-Type':'application/json','apikey':cloudCfg.key,'Authorization':`Bearer ${cloudSession.access_token}`}; }
     async function cloudAuth(ep){
       const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
       const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
@@ -567,14 +560,46 @@
       localStorage.setItem(CLOUD_CFG_KEY,JSON.stringify(cloudCfg));
       const r=await fetch(`${url}/auth/v1/${ep}`,{method:'POST',headers:{'Content-Type':'application/json','apikey':key},body:JSON.stringify({email,password})});
       const d=await r.json();
-      if(!r.ok) throw new Error(d.msg||d.error_description||'Giriş hatası');
+      if(!r.ok) throw new Error(d.msg||d.error_description||d.message||'Giriş hatası');
       return d;
     }
     async function cloudSignIn(){ try{ const d=await cloudAuth('token?grant_type=password'); cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); localStorage.removeItem(OFFLINE_OPT_KEY); closeAuthModal(); await pullFromCloud(true); }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
     async function cloudSignUp(){ try{ const d=await cloudAuth('signup'); if(d.access_token&&d.user){ cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); localStorage.removeItem(OFFLINE_OPT_KEY); await pushToCloud(); closeAuthModal(); setSyncUI('online',`Bulut: ${d.user.email}`); } else { document.getElementById('auth-msg').style.color='#8ef2e2'; document.getElementById('auth-msg').textContent='E-postanızı doğrulayıp Giriş Yapın.'; } }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
     function cloudLogout(){ if(!confirm('Çıkış yapılsın mı?'))return; cloudSession=null; localStorage.removeItem(CLOUD_SESSION_KEY); setSyncUI('offline','Yerel mod (Çıkış yapıldı)'); openAuthModal(); }
-    async function pullFromCloud(pushIfEmpty=false){ const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,''); const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim(); if(!url||!key||!cloudSession?.access_token) return setSyncUI('offline','Yerel mod (Çevrimdışı)'); setSyncUI('syncing','Buluttan çekiliyor...'); try{ const r=await fetch(`${url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data`,{headers:{'apikey':key,'Authorization':`Bearer ${cloudSession.access_token}`}}); const rows=await r.json(); if(Array.isArray(rows)&&rows[0]?.data){ state=rows[0].data; localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); render(); } else if(pushIfEmpty) await pushToCloud(); setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`); }catch{ setSyncUI('offline','Bulut erişilemedi (Yerel)'); } }
-    async function pushToCloud(){ const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,''); const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim(); if(!url||!key||!cloudSession?.access_token) return; setSyncUI('syncing','Buluta yazılıyor...'); try{ const r=await fetch(`${url}/rest/v1/user_budgets?on_conflict=user_id`,{method:'POST',headers:{'Content-Type':'application/json','apikey':key,'Authorization':`Bearer ${cloudSession.access_token}`,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:new Date().toISOString()})}); if(!r.ok) throw 0; setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`); }catch{ setSyncUI('offline','Senkron bekleyen (Yerel)'); } }
+    async function pullFromCloud(pushIfEmpty=false){
+      const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
+      const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
+      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id) return setSyncUI('offline','Yerel mod (Çevrimdışı)');
+      setSyncUI('syncing','Buluttan çekiliyor...');
+      try{
+        const r=await fetch(`${url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data`,{headers:getCloudHeaders()});
+        const rows=await r.json();
+        if(!r.ok) throw new Error(rows?.message||rows?.hint||`HTTP ${r.status}`);
+        if(Array.isArray(rows)&&rows[0]?.data&&Array.isArray(rows[0].data.accounts)){
+          state=rows[0].data;
+          state.txs=Array.isArray(state.txs)?state.txs:[];
+          state.categories=Array.isArray(state.categories)?state.categories:[...DEFAULT_STATE.categories];
+          localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+          render();
+        } else if(pushIfEmpty) await pushToCloud();
+        setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`);
+      }catch(e){ setSyncUI('offline',`Bulut hatası: ${e.message||'Erişilemedi'}`); }
+    }
+    async function pushToCloud(){
+      const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
+      const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
+      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id) return;
+      setSyncUI('syncing','Buluta yazılıyor...');
+      try{
+        const r=await fetch(`${url}/rest/v1/user_budgets?on_conflict=user_id`,{
+          method:'POST',
+          headers:{...getCloudHeaders(),'Prefer':'resolution=merge-duplicates,return=minimal'},
+          body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:new Date().toISOString()})
+        });
+        if(!r.ok){ const err=await r.json().catch(()=>({})); throw new Error(err?.message||`HTTP ${r.status}`); }
+        setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`);
+      }catch(e){ setSyncUI('offline',`Senkron hatası: ${e.message||'Yazılamadı'}`); }
+    }
     async function migrateLocalToCloud(){ if(!cloudSession?.access_token) return openAuthModal(); await pushToCloud(); alert('Yerel veriler buluta aktarıldı.'); }
     async function syncNow(){ if(!cloudSession?.access_token) return openAuthModal(); await pullFromCloud(false); }
 
