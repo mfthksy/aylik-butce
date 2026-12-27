@@ -52,7 +52,8 @@
     .filter-clear-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); border-radius: 12px; padding: 10px 12px; font-size: 12px; cursor: pointer; }
     .filter-panel { background: var(--panel); margin: 0 14px 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); display: none; }
     .filter-panel.open { display: block; }
-    .filter-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .filter-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .filter-grid-2 > div { min-width: 0; }
     .filter-summary-bar { margin: 0 14px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: none; }
     .filter-summary-bar.open { display: block; }
     .rpt-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
@@ -109,17 +110,37 @@
     input, select, button.action { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 15px; }
     input[type="date"] { color-scheme: dark; }
 
-    /* Tarih kutusu içi takvim seçici simgesi */
-    .date-input-wrap { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
-    .date-input-wrap > input { margin-bottom: 0; padding-right: 42px; }
+    /* Tarih kutusu içi takvim seçici simgesi (yerleşik tarayıcı simgesi gizlenir, tek simge gösterilir) */
+    .date-input-wrap { position: relative; display: flex; align-items: center; margin-bottom: 10px; width: 100%; min-width: 0; }
+    .date-input-wrap > input[type="date"] {
+      width: 100%;
+      min-width: 0;
+      margin-bottom: 0;
+      padding: 10px 36px 10px 10px;
+      font-size: 13px;
+      line-height: 1.2;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .date-input-wrap > input[type="date"]::-webkit-calendar-picker-indicator,
+    .date-input-wrap > input[type="date"]::-webkit-inner-spin-button,
+    .date-input-wrap > input[type="date"]::-webkit-clear-button {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      margin: 0;
+      padding: 0;
+      pointer-events: none;
+    }
+    .date-input-wrap > input[type="text"] { margin-bottom: 0; padding-right: 42px; min-width: 0; }
     .date-picker-btn {
       position: absolute;
-      right: 6px;
+      right: 5px;
       top: 50%;
       transform: translateY(-50%);
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
       border: 1px solid rgba(255,255,255,0.1);
       background: rgba(255,255,255,0.04);
       color: var(--text);
@@ -128,9 +149,10 @@
       justify-content: center;
       cursor: pointer;
       padding: 0;
+      z-index: 2;
     }
     .date-picker-btn:hover { border-color: var(--accent); background: rgba(37,161,142,0.18); color: #8ef2e2; }
-    .date-picker-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .date-picker-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
     .native-date-proxy {
       position: absolute;
       opacity: 0;
@@ -195,6 +217,12 @@
     .desktop-dock { display: none; }
     .desktop-tx-card { display: none; }
     .desktop-side-hdr { display: none; }
+    #desktop-report-right { display: none; }
+
+    /* Mobilde rapor sayfasında masaüstü sağ rapor kutusu kesinlikle gizli */
+    body:not(.desktop-ready) #desktop-report-right {
+      display: none !important;
+    }
 
     @media (min-width: 980px) {
       body.desktop-ready {
@@ -283,7 +311,6 @@
         padding: 10px 12px;
       }
 
-      /* Masaüstünde hesap detayı orta pencerede açılır; mükerrer işlem butonları gizlenir, sağdaki Yeni İşlem kartı sabit kalır */
       body.desktop-ready.desktop-account-detail #view-accounts {
         display: none !important;
       }
