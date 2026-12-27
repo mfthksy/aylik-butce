@@ -77,7 +77,9 @@
     .mini-btn.del { color: #ff8080; border-color: rgba(217,75,75,0.35); }
     .inline-grp-select { padding: 4px 6px; font-size: 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); max-width: 145px; }
     .acc-detail-card { margin: 14px; background: var(--panel); border-radius: 14px; padding: 16px; border: 1px solid var(--border); }
-    .acc-detail-bal { font-size: 26px; font-weight: 700; margin: 6px 0 4px; }
+    .acc-detail-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .acc-detail-title { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .acc-detail-bal { font-size: 26px; font-weight: 700; margin: 8px 0 4px; }
     .init-bar { display: flex; justify-content: space-between; align-items: center; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin: 10px 0 12px; font-size: 12px; gap: 8px; }
     .opening-row { display: flex; flex-direction: column; gap: 6px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
     .opening-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
@@ -300,7 +302,29 @@
         padding: 10px 12px;
       }
 
-      body.desktop-ready.desktop-tx-mode #view-accounts {
+      /* Masaüstünde hesap detayı orta pencerede açılır; sağdaki Yeni İşlem kartı sabit kalır */
+      body.desktop-ready.desktop-account-detail #view-accounts {
+        display: none !important;
+      }
+      body.desktop-ready.desktop-account-detail #view-account-detail {
+        display: block !important;
+        margin: 0;
+      }
+      body.desktop-ready.desktop-account-detail #view-account-detail .acc-detail-card {
+        margin: 12px;
+      }
+      body.desktop-ready.desktop-account-detail #view-account-detail .section {
+        margin: 0 12px 12px;
+      }
+      body.desktop-ready.desktop-account-detail .desktop-side-hdr {
+        display: none !important;
+      }
+      body.desktop-ready.desktop-account-detail .desktop-tx-card {
+        display: block !important;
+      }
+
+      body.desktop-ready.desktop-tx-mode #view-accounts,
+      body.desktop-ready.desktop-tx-mode #view-account-detail {
         display: none !important;
       }
       body.desktop-ready.desktop-tx-mode #view-tx {
@@ -309,6 +333,7 @@
       }
 
       body.desktop-ready.desktop-report-mode #view-accounts,
+      body.desktop-ready.desktop-report-mode #view-account-detail,
       body.desktop-ready.desktop-report-mode #view-tx,
       body.desktop-ready.desktop-report-mode #view-settings {
         display: none !important;
@@ -328,6 +353,7 @@
       }
 
       body.desktop-ready.desktop-settings-menu #view-accounts,
+      body.desktop-ready.desktop-settings-menu #view-account-detail,
       body.desktop-ready.desktop-settings-menu #view-tx,
       body.desktop-ready.desktop-settings-menu #view-report {
         display: none !important;
@@ -343,6 +369,7 @@
       }
 
       body.desktop-ready.desktop-settings-detail #view-accounts,
+      body.desktop-ready.desktop-settings-detail #view-account-detail,
       body.desktop-ready.desktop-settings-detail #view-tx,
       body.desktop-ready.desktop-settings-detail #view-report {
         display: none !important;
@@ -438,7 +465,7 @@
         border-radius: 12px;
         max-width: 720px;
       }
-      body.desktop-ready:not(.desktop-subview) #view-account-detail,
+      body.desktop-ready:not(.desktop-subview):not(.desktop-account-detail) #view-account-detail,
       body.desktop-ready:not(.desktop-subview) #view-settings-periods,
       body.desktop-ready:not(.desktop-subview) #view-settings-categories,
       body.desktop-ready:not(.desktop-subview) #view-settings-accounts,
@@ -446,7 +473,6 @@
       body.desktop-ready:not(.desktop-subview) #view-settings-data {
         display: none !important;
       }
-      body.desktop-ready.desktop-subview #view-account-detail,
       body.desktop-ready.desktop-subview #view-settings-periods,
       body.desktop-ready.desktop-subview #view-settings-categories,
       body.desktop-ready.desktop-subview #view-settings-accounts,
@@ -519,6 +545,36 @@
           </div>
         </div>
         <div id="accounts-list"></div>
+      </div>
+
+      <div id="view-account-detail" style="display:none;">
+        <div class="acc-detail-card">
+          <div class="acc-detail-hdr">
+            <div>
+              <div class="sub" id="acc-det-group">BANKA</div>
+              <div class="acc-detail-title" id="acc-det-name">Hesap Adı</div>
+            </div>
+            <button class="back-btn" onclick="goBack()">← Hesaplar</button>
+          </div>
+          <div class="acc-detail-bal" id="acc-det-bal">0,00 ₺</div>
+          <div class="init-bar">
+            <span>Başlangıç Bakiyesi: <strong id="acc-det-init">0,00 ₺</strong></span>
+            <button class="mini-btn" onclick="openInitBalanceModal(activeAccountId)">Düzenle</button>
+          </div>
+          <div class="bars" style="margin-top:0;">
+            <div class="bar-box inc"><div class="sub">GELİR</div><div class="val" id="acc-det-inc">0,00 ₺</div></div>
+            <div class="bar-box exp"><div class="sub">GİDER</div><div class="val" id="acc-det-exp">0,00 ₺</div></div>
+          </div>
+          <div class="toolbar" style="padding:12px 0 0;">
+            <button onclick="openTx('INC', activeAccountId)">+ Gelir Ekle</button>
+            <button onclick="openTx('EXP', activeAccountId)">- Gider Ekle</button>
+            <button onclick="openTx('TRF', activeAccountId)">⇄ Transfer</button>
+          </div>
+        </div>
+        <div class="section">
+          <div class="group-hdr"><span>HESAP HAREKETLERİ</span><span id="acc-det-count">0 kayıt</span></div>
+          <div id="acc-det-txs"></div>
+        </div>
       </div>
 
       <div id="view-tx" style="display:none;">
@@ -685,30 +741,6 @@
             <button type="button" class="action danger" id="dtx-del-btn" style="display:none;" onclick="desktopDeleteEditing()">Sil</button>
             <button type="button" class="action save" onclick="desktopSaveTx()">Kaydet</button>
           </div>
-        </div>
-      </div>
-
-      <div id="view-account-detail" style="display:none;">
-        <div class="acc-detail-card">
-          <div class="sub" id="acc-det-group">BANKA</div>
-          <div class="acc-detail-bal" id="acc-det-bal">0,00 ₺</div>
-          <div class="init-bar">
-            <span>Başlangıç Bakiyesi: <strong id="acc-det-init">0,00 ₺</strong></span>
-            <button class="mini-btn" onclick="openInitBalanceModal(activeAccountId)">Düzenle</button>
-          </div>
-          <div class="bars" style="margin-top:0;">
-            <div class="bar-box inc"><div class="sub">GELİR</div><div class="val" id="acc-det-inc">0,00 ₺</div></div>
-            <div class="bar-box exp"><div class="sub">GİDER</div><div class="val" id="acc-det-exp">0,00 ₺</div></div>
-          </div>
-          <div class="toolbar" style="padding:12px 0 0;">
-            <button onclick="openTx('INC', activeAccountId)">+ Gelir Ekle</button>
-            <button onclick="openTx('EXP', activeAccountId)">- Gider Ekle</button>
-            <button onclick="openTx('TRF', activeAccountId)">⇄ Transfer</button>
-          </div>
-        </div>
-        <div class="section">
-          <div class="group-hdr"><span>HESAP HAREKETLERİ</span><span id="acc-det-count">0 kayıt</span></div>
-          <div id="acc-det-txs"></div>
         </div>
       </div>
 
@@ -1603,12 +1635,12 @@
       desktopSyncForm();
     }
 
-    function openSettings(){ currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Ayarlar'; document.getElementById('hdr-sub').textContent='Dönem, Kategori, Hesap, Grup ve Veri'; ['nav-accounts','nav-tx','nav-report'].forEach(id=>document.getElementById(id).classList.remove('active')); if (isDesktopLayout()) { ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'settings')); document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-subview', 'desktop-settings-detail'); document.body.classList.add('desktop-settings-menu'); } pushNavTrap(); }
-    function openSettingsPeriods(){ currentView='settings-periods'; hideAllViews(); document.getElementById('view-settings-periods').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Dönem Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Dönem Paketleri'; renderPeriods(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Dönem Yönetimi'; } pushNavTrap(); }
-    function openSettingsCategories(){ currentView='settings-categories'; hideAllViews(); document.getElementById('view-settings-categories').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Kategori Seç'; document.getElementById('hdr-sub').textContent='Ayarlar › Kategoriler'; renderCategories(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Kategori Seç'; } pushNavTrap(); }
-    function openSettingsAccounts(){ currentView='settings-accounts'; hideAllViews(); document.getElementById('view-settings-accounts').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Hesaplar'; populateGroupSelects(); renderManageAccounts(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Hesap Yönetimi'; } pushNavTrap(); }
-    function openSettingsGroups(){ currentView='settings-groups'; hideAllViews(); document.getElementById('view-settings-groups').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Grupları'; document.getElementById('hdr-sub').textContent='Ayarlar › Grup Yönetimi ve Hesap Taşıma'; renderManageGroups(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Hesap Grupları'; } pushNavTrap(); }
-    function openSettingsData(){ currentView='settings-data'; hideAllViews(); document.getElementById('view-settings-data').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Veri ve Yedekleme'; document.getElementById('hdr-sub').textContent='Ayarlar › Yedek, Bulut ve Sıfırlama'; if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Veri ve Yedekleme'; } pushNavTrap(); }
+    function openSettings(){ currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Ayarlar'; document.getElementById('hdr-sub').textContent='Dönem, Kategori, Hesap, Grup ve Veri'; ['nav-accounts','nav-tx','nav-report'].forEach(id=>document.getElementById(id).classList.remove('active')); if (isDesktopLayout()) { ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'settings')); document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-subview', 'desktop-settings-detail', 'desktop-account-detail'); document.body.classList.add('desktop-settings-menu'); } pushNavTrap(); }
+    function openSettingsPeriods(){ currentView='settings-periods'; hideAllViews(); document.getElementById('view-settings-periods').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Dönem Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Dönem Paketleri'; renderPeriods(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-account-detail'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Dönem Yönetimi'; } pushNavTrap(); }
+    function openSettingsCategories(){ currentView='settings-categories'; hideAllViews(); document.getElementById('view-settings-categories').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Kategori Seç'; document.getElementById('hdr-sub').textContent='Ayarlar › Kategoriler'; renderCategories(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-account-detail'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Kategori Seç'; } pushNavTrap(); }
+    function openSettingsAccounts(){ currentView='settings-accounts'; hideAllViews(); document.getElementById('view-settings-accounts').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Yönetimi'; document.getElementById('hdr-sub').textContent='Ayarlar › Hesaplar'; populateGroupSelects(); renderManageAccounts(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-account-detail'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Hesap Yönetimi'; } pushNavTrap(); }
+    function openSettingsGroups(){ currentView='settings-groups'; hideAllViews(); document.getElementById('view-settings-groups').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Hesap Grupları'; document.getElementById('hdr-sub').textContent='Ayarlar › Grup Yönetimi ve Hesap Taşıma'; renderManageGroups(); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-account-detail'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Hesap Grupları'; } pushNavTrap(); }
+    function openSettingsData(){ currentView='settings-data'; hideAllViews(); document.getElementById('view-settings-data').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; document.getElementById('hdr-title').textContent='Veri ve Yedekleme'; document.getElementById('hdr-sub').textContent='Ayarlar › Yedek, Bulut ve Sıfırlama'; if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-account-detail'); document.body.classList.add('desktop-subview', 'desktop-settings-detail'); document.getElementById('desktop-side-title').textContent='Veri ve Yedekleme'; } pushNavTrap(); }
     function goBack(){ if (currentView.startsWith('settings-')) openSettings(); else switchView('accounts'); }
     function switchView(v){
       currentView=v;
@@ -1622,18 +1654,20 @@
       document.getElementById('nav-tx').classList.toggle('active',v==='tx');
       document.getElementById('nav-report').classList.toggle('active',v==='report');
       if (isDesktopLayout()) {
+        ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === v));
         if (v === 'tx') {
-          document.body.classList.remove('desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail');
+          document.body.classList.remove('desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-account-detail');
           document.body.classList.add('desktop-tx-mode');
           document.body.classList.remove('desktop-subview');
         } else if (v === 'accounts') {
-          document.body.classList.remove('desktop-tx-mode', 'desktop-report-mode', 'desktop-subview', 'desktop-settings-menu', 'desktop-settings-detail');
+          document.body.classList.remove('desktop-tx-mode', 'desktop-report-mode', 'desktop-subview', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-account-detail');
         } else if (v === 'report') {
-          document.body.classList.remove('desktop-tx-mode', 'desktop-subview', 'desktop-settings-menu', 'desktop-settings-detail');
+          document.body.classList.remove('desktop-tx-mode', 'desktop-subview', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-account-detail');
           document.body.classList.add('desktop-report-mode');
         }
       }
       if(v==='report') renderReport();
+      desktopSyncForm();
     }
 
     function moveCategory(i,d){ const p=getActivePeriod(); const t=i+d; if(t<0||t>=p.categories.length)return; [p.categories[i],p.categories[t]]=[p.categories[t],p.categories[i]]; persist(); renderCategories(); }
@@ -1772,8 +1806,40 @@
         : '<div class="row"><div class="row-sub">Hesap bulunmuyor.</div></div>';
     }
 
-    function openAccountDetail(id){ activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); if (isDesktopLayout()) { document.body.classList.remove('desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail'); document.body.classList.add('desktop-subview'); document.getElementById('desktop-side-title').textContent='Hesap Hareketleri'; } pushNavTrap(); }
-    function renderAccountDetail(id){ const p=getActivePeriod(); const a=p.accounts.find(x=>x.id===id); if(!a)return; document.getElementById('hdr-title').textContent=a.name; document.getElementById('hdr-sub').textContent=`${a.group} • ${p.name}`; document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id)); document.getElementById('acc-det-init').textContent=fmt(a.initialBalance); const rel=p.txs.filter(t=>t.type==='TRF'?(t.fromId===id||t.toId===id):t.fromId===id); const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0); const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0); document.getElementById('acc-det-inc').textContent=fmt(accInc); document.getElementById('acc-det-exp').textContent=fmt(accExp); document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`; document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Bu hesapta hareket yok.</div></div>'; }
+    function openAccountDetail(id){
+      activeAccountId=id;
+      currentView='account-detail';
+      hideAllViews();
+      document.getElementById('view-account-detail').style.display='block';
+      document.getElementById('btn-back').style.display='inline-block';
+      renderAccountDetail(id);
+      if (isDesktopLayout()) {
+        ['accounts','tx','report','settings'].forEach(k => document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'accounts'));
+        document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-subview');
+        document.body.classList.add('desktop-account-detail');
+      }
+      desktopSyncForm();
+      pushNavTrap();
+    }
+    function renderAccountDetail(id){
+      const p=getActivePeriod();
+      const a=p.accounts.find(x=>x.id===id);
+      if(!a)return;
+      document.getElementById('hdr-title').textContent=a.name;
+      document.getElementById('hdr-sub').textContent=`${a.group} • ${p.name}`;
+      document.getElementById('acc-det-group').textContent=a.group;
+      const nameEl = document.getElementById('acc-det-name');
+      if (nameEl) nameEl.textContent = a.name;
+      document.getElementById('acc-det-bal').textContent=fmt(calcAccountBalance(id));
+      document.getElementById('acc-det-init').textContent=fmt(a.initialBalance);
+      const rel=p.txs.filter(t=>t.type==='TRF'?(t.fromId===id||t.toId===id):t.fromId===id);
+      const accInc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+t.amount,0);
+      const accExp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+t.amount,0);
+      document.getElementById('acc-det-inc').textContent=fmt(accInc);
+      document.getElementById('acc-det-exp').textContent=fmt(accExp);
+      document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`;
+      document.getElementById('acc-det-txs').innerHTML=rel.length?sortTxsDesc(rel).map(t=>buildTxRowHtml(t,id)).join(''):'<div class="row"><div class="row-sub">Bu hesapta hareket yok.</div></div>';
+    }
 
     function openInitBalanceModal(id){ const p=getActivePeriod(); editingInitAccId=id; const a=p.accounts.find(x=>x.id===id); const existingOpen=p.txs.find(t=>t.isOpeningBalance&&t.fromId===id); document.getElementById('init-modal-title').textContent=a.name+' — Başlangıç'; document.getElementById('init-date-input').value=formatDateTR(existingOpen?.isoDate||existingOpen?.date||todayISO()); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-cat-input').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); if(existingOpen?.category&&p.categories.includes(existingOpen.category)) document.getElementById('init-cat-input').value=existingOpen.category; document.getElementById('init-note-input').value=existingOpen?.note||'Başlangıç bakiyesi'; document.getElementById('init-modal').classList.add('open'); if (historyReady) pushNavTrap(); }
     function closeInitModal(){ document.getElementById('init-modal').classList.remove('open'); editingInitAccId=null; }
@@ -1890,7 +1956,7 @@
       const desk = isDesktopLayout();
       document.body.classList.toggle('desktop-ready', desk);
       if (!desk) {
-        document.body.classList.remove('desktop-subview', 'desktop-tx-mode', 'desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail');
+        document.body.classList.remove('desktop-subview', 'desktop-tx-mode', 'desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-account-detail');
       }
     }
     function desktopSyncForm() {
@@ -1904,10 +1970,10 @@
       const toEl = document.getElementById('dtx-to');
       const catEl = document.getElementById('dtx-cat');
       if (!fromEl || !toEl || !catEl) return;
-      const prevFrom = fromEl.value || activeAccountId || (p.accounts[0]?.id || '');
+      const targetFrom = activeAccountId || fromEl.value || (p.accounts[0]?.id || '');
       fromEl.innerHTML = opts;
       toEl.innerHTML = opts;
-      if (p.accounts.some(a => a.id === prevFrom)) fromEl.value = prevFrom;
+      if (p.accounts.some(a => a.id === targetFrom)) fromEl.value = targetFrom;
       catEl.innerHTML = p.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       const dateEl = document.getElementById('dtx-date');
       if (dateEl && !dateEl.value) dateEl.value = formatDateTR(todayISO());
@@ -1975,7 +2041,7 @@
       deleteTx(id);
     }
     function desktopSelectAccounts() {
-      document.body.classList.remove('desktop-tx-mode', 'desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail');
+      document.body.classList.remove('desktop-tx-mode', 'desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-account-detail');
       ['accounts','tx','report','settings'].forEach(k => {
         document.getElementById('dock-nav-'+k)?.classList.toggle('active', k === 'accounts');
       });
