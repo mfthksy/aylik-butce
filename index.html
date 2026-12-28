@@ -4,9 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#08232d" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Aylık Bütçemiz" />
+  <link id="pwa-icon-link" rel="icon" type="image/svg+xml" href="" />
+  <link id="pwa-apple-icon-link" rel="apple-touch-icon" href="" />
   <link id="pwa-manifest-link" rel="manifest" href="" />
   <title>AYLIK BÜTÇEMİZ</title>
   <style>
@@ -1013,7 +1016,6 @@
       });
     }
 
-    // Hesap içi özel sıralama: en eski en altta (yani dizinin sonu en eski, başı en yeni)
     function getOrderedAccountTxs(period, accId) {
       const rel = period.txs.filter(t => t.type === 'TRF' ? (t.fromId === accId || t.toId === accId) : t.fromId === accId);
       const savedIds = Array.isArray(period.accountOrders?.[accId]) ? period.accountOrders[accId] : [];
@@ -1057,7 +1059,6 @@
       let bal = hasOpeningTx ? 0 : Number(acc?.initialBalance || 0);
       const balancesById = new Map();
 
-      // En eski en altta olduğu için hesaplamayı en alttan (eski) yukarı (yeni) doğru yap
       for (let i = orderedTopToBottom.length - 1; i >= 0; i--) {
         const t = orderedTopToBottom[i];
         const amt = Number(t.amount || 0);
@@ -1706,7 +1707,44 @@
     async function migrateLocalToCloud(){ if(!cloudSession?.access_token) return openAuthModal(); await pushToCloud(); alert('Yerel veriler buluta aktarıldı.'); }
     async function syncNow(){ if(!cloudSession?.access_token) return openAuthModal(); await pullFromCloud(false); }
 
-    try{ const m=new Blob([JSON.stringify({name:'Aylık Bütçemiz',short_name:'Bütçemiz',start_url:'.',display:'standalone',background_color:'#08232d',theme_color:'#08232d'})],{type:'application/manifest+json'}); document.getElementById('pwa-manifest-link').href=URL.createObjectURL(m); }catch{}
+    function buildBudgetIconDataUrl(size = 512) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">` +
+        `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f3d4c"/><stop offset="100%" stop-color="#08232d"/></linearGradient></defs>` +
+        `<rect width="512" height="512" rx="116" fill="url(#bg)"/>` +
+        `<rect x="104" y="138" width="304" height="236" rx="34" fill="#182b32" stroke="#25a18e" stroke-width="14"/>` +
+        `<path d="M104 204h304" stroke="#25a18e" stroke-width="12"/>` +
+        `<circle cx="348" cy="296" r="24" fill="#38b778"/>` +
+        `<text x="168" y="330" fill="#e6ecee" font-family="system-ui,-apple-system,sans-serif" font-size="112" font-weight="800">₺</text>` +
+        `</svg>`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+
+    try {
+      const icon192 = buildBudgetIconDataUrl(192);
+      const icon512 = buildBudgetIconDataUrl(512);
+      const iconLink = document.getElementById('pwa-icon-link');
+      const appleIconLink = document.getElementById('pwa-apple-icon-link');
+      if (iconLink) iconLink.href = icon512;
+      if (appleIconLink) appleIconLink.href = icon192;
+
+      const manifestObj = {
+        name: 'Aylık Bütçemiz',
+        short_name: 'Aylık Bütçe',
+        id: location.pathname,
+        start_url: location.href,
+        scope: '.',
+        display: 'standalone',
+        orientation: 'portrait-primary',
+        background_color: '#08232d',
+        theme_color: '#08232d',
+        icons: [
+          { src: icon192, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: icon512, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+      const m = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+      document.getElementById('pwa-manifest-link').href = URL.createObjectURL(m);
+    } catch {}
 
     let desktopEditingTxId = null;
     function isDesktopLayout() { return window.matchMedia('(min-width: 980px)').matches; }
