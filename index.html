@@ -53,6 +53,12 @@
     .filter-btn { background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
     .filter-btn.active { border-color: var(--accent); background: rgba(37,161,142,0.18); color: #8ef2e2; }
     .filter-clear-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); border-radius: 12px; padding: 10px 12px; font-size: 12px; cursor: pointer; }
+    .tx-search-wrap { position: relative; margin: 0 14px 10px; }
+    .tx-search-wrap input { width: 100%; margin-bottom: 0; padding: 11px 38px 11px 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 14px; }
+    .tx-search-wrap input:focus { outline: none; border-color: var(--accent); }
+    .tx-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; stroke: var(--muted); fill: none; stroke-width: 2; pointer-events: none; }
+    .tx-search-clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); font-size: 15px; line-height: 1; display: none; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+    .tx-search-clear.show { display: inline-flex; }
     .filter-panel { background: var(--panel); margin: 0 14px 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); display: none; }
     .filter-panel.open { display: block; }
     .filter-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
@@ -284,7 +290,7 @@
         <span>Raporlar</span>
       </button>
       <button class="dock-nav-btn" id="dock-nav-settings" onclick="desktopSelectView('settings')">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l-.06-.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Ayarlar</span>
       </button>
     </aside>
@@ -342,6 +348,11 @@
             <span id="filter-badge" style="display:none;background:var(--accent);color:#06160e;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">Aktif</span>
           </button>
           <button class="filter-clear-btn" id="btn-filter-clear" style="display:none;" onclick="clearFilters()">Temizle</button>
+        </div>
+        <div class="tx-search-wrap">
+          <svg class="tx-search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="flt-search" type="search" placeholder="İşlemlerde ara (açıklama, kategori, tutar...)" oninput="applyFilters()" />
+          <button type="button" class="tx-search-clear" id="btn-search-clear" title="Aramayı temizle" onclick="clearSearch()">×</button>
         </div>
         <div class="filter-panel" id="filter-panel">
           <div class="filter-grid-2">
@@ -897,7 +908,9 @@
       editingPeriodId = null;
       desktopEditingTxId = null;
       carryDraftMap = {};
-      filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL' };
+      filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL', search: '' };
+      const sEl = document.getElementById('flt-search');
+      if (sEl) sEl.value = '';
       state = loadStateForSession(sess);
     }
 
@@ -905,7 +918,7 @@
     let mode = 'EXP', reportMode = 'EXP', currentView = 'accounts', activeAccountId = null;
     let editingTxId = null, editingInitAccId = null, editingAccId = null, editingGrpName = null, editingPeriodId = null;
     let carryDraftMap = {};
-    let filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL' };
+    let filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL', search: '' };
     let cloudSyncTimer = null;
     let historyReady = false;
 
@@ -1073,7 +1086,16 @@
       return balancesById;
     }
 
-    function hasActiveFilters() { return Boolean(filters.dateFrom || filters.dateTo || filters.category!=='ALL' || filters.accountId!=='ALL' || filters.flow!=='ALL'); }
+    function hasActiveFilters() {
+      return Boolean(
+        filters.dateFrom ||
+        filters.dateTo ||
+        filters.category !== 'ALL' ||
+        filters.accountId !== 'ALL' ||
+        filters.flow !== 'ALL' ||
+        (filters.search && filters.search.trim() !== '')
+      );
+    }
 
     function populateFilterSelects() {
       const p = getActivePeriod();
@@ -1085,10 +1107,32 @@
       accSel.value = p.accounts.some(a=>a.id===filters.accountId) ? filters.accountId : 'ALL';
     }
     function toggleFilterPanel() { const open = document.getElementById('filter-panel').classList.toggle('open'); document.getElementById('btn-filter-toggle').querySelector('span').textContent = open ? '▲ Filtrele' : '▼ Filtrele'; }
-    function applyFilters() { filters = { dateFrom: document.getElementById('flt-date-from').value, dateTo: document.getElementById('flt-date-to').value, category: document.getElementById('flt-category').value, accountId: document.getElementById('flt-account').value, flow: document.getElementById('flt-flow').value }; render(); }
-    function clearFilters() { filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' }; ['flt-date-from','flt-date-to'].forEach(id=>document.getElementById(id).value=''); document.getElementById('flt-flow').value='ALL'; render(); }
+    function applyFilters() {
+      filters = {
+        dateFrom: document.getElementById('flt-date-from').value,
+        dateTo: document.getElementById('flt-date-to').value,
+        category: document.getElementById('flt-category').value,
+        accountId: document.getElementById('flt-account').value,
+        flow: document.getElementById('flt-flow').value,
+        search: document.getElementById('flt-search')?.value || ''
+      };
+      render();
+    }
+    function clearSearch() {
+      const sEl = document.getElementById('flt-search');
+      if (sEl) { sEl.value = ''; sEl.focus(); }
+      filters.search = '';
+      render();
+    }
+    function clearFilters() {
+      filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL', search:'' };
+      ['flt-date-from','flt-date-to','flt-search'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      document.getElementById('flt-flow').value='ALL';
+      render();
+    }
     function getFilteredTxs() {
       const p = getActivePeriod();
+      const q = (filters.search || '').trim().toLocaleLowerCase('tr-TR');
       return sortTxsDesc(p.txs).filter(t => {
         const d = getTxSortDate(t);
         if (filters.dateFrom && d && d < filters.dateFrom) return false;
@@ -1099,6 +1143,18 @@
             ? (t.fromId === filters.accountId || t.toId === filters.accountId)
             : (t.fromId === filters.accountId);
           if (!matchAcc) return false;
+        }
+        if (q) {
+          const haystack = [
+            t.note || '',
+            t.category || '',
+            getAccName(t.fromId),
+            t.type === 'TRF' ? getAccName(t.toId) : '',
+            formatDateTR(d || t.date),
+            String(t.amount ?? ''),
+            fmt(t.amount)
+          ].join(' ').toLocaleLowerCase('tr-TR');
+          if (!haystack.includes(q)) return false;
         }
         if (filters.flow === 'INC') return t.type === 'INC';
         if (filters.flow === 'EXP') return t.type === 'EXP';
@@ -1214,10 +1270,12 @@
       if (deskListEl) deskListEl.innerHTML = rowsHtml;
     }
     function openCategoryInTx(category, dateFrom = '', dateTo = '', flow = 'EXP') {
-      filters = { dateFrom, dateTo, category, accountId: 'ALL', flow };
+      filters = { dateFrom, dateTo, category, accountId: 'ALL', flow, search: '' };
       document.getElementById('flt-date-from').value = dateFrom;
       document.getElementById('flt-date-to').value = dateTo;
       document.getElementById('flt-flow').value = flow;
+      const sEl = document.getElementById('flt-search');
+      if (sEl) sEl.value = '';
       document.getElementById('filter-panel').classList.add('open');
       switchView('tx');
       render();
@@ -1248,7 +1306,9 @@
       state.activePeriodId = periodId;
       state.periods.forEach(p => { p.closed = p.id !== periodId; });
       activeAccountId = null;
-      filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL' };
+      filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL', search:'' };
+      const sEl = document.getElementById('flt-search');
+      if (sEl) sEl.value = '';
       persist();
       render();
     }
@@ -1404,6 +1464,8 @@
         return `<div class="section"><div class="group-hdr"><span>${escapeHtml(g)}</span><span>${fmt(total)}</span></div>` + items.map(a=>`<div class="row clickable" onclick="openAccountDetail('${a.id}')"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">Başlangıç: ${fmt(a.initialBalance)} • Hareketler ›</div></div><div class="amt">${fmt(calcAccountBalance(a.id))}</div></div>`).join('') + '</div>';
       }).join('');
       populateFilterSelects();
+      const sClrBtn = document.getElementById('btn-search-clear');
+      if (sClrBtn) sClrBtn.classList.toggle('show', Boolean(filters.search && filters.search.length > 0));
       const activeFlt = hasActiveFilters();
       document.getElementById('filter-badge').style.display = activeFlt ? 'inline-block' : 'none';
       document.getElementById('btn-filter-toggle').classList.toggle('active', activeFlt);
@@ -1426,7 +1488,7 @@
         sumBar.classList.add('open');
       } else sumBar.classList.remove('open');
       document.getElementById('all-tx-count').textContent = `${filtered.length} kayıt`;
-      document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t=>buildTxRowHtml(t, { showOrderBtns: false })).join('') : '<div class="row"><div class="row-sub">Bu dönemde kayıt yok.</div></div>';
+      document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t=>buildTxRowHtml(t, { showOrderBtns: false })).join('') : '<div class="row"><div class="row-sub">Bu kriterlere uyan kayıt yok.</div></div>';
       document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem • Sırala / Aktif Seç / Devret`;
       document.getElementById('set-cat-sub').textContent = `${p.categories.length} kategori • Ekle / Çıkar`;
       document.getElementById('set-acc-sub').textContent = `${p.accounts.length} hesap • Ekle / Düzenle / Kaldır`;
