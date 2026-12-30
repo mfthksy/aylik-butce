@@ -61,7 +61,6 @@
     .net-box .val.neu { color: var(--muted); }
     .section { background: var(--panel); margin: 0 14px 12px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
     .group-hdr { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,0.03); text-transform: uppercase; gap: 8px; }
-    .group-hdr-right { display: inline-flex; align-items: center; gap: 6px; }
     .order-btns { display: inline-flex; gap: 4px; align-items: center; }
     .ord-btn { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 11px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
     .ord-btn:disabled { opacity: 0.35; cursor: default; }
@@ -799,44 +798,6 @@
     const getAccName = id => getAcc(getActivePeriod(), id)?.name || '(Silinmiş Hesap)';
     const getFx = (p, id) => Number(getAcc(p, id)?.fxRate || 1);
 
-    function getOrderedAccountsInGroup(period, groupName) {
-      const items = period.accounts.filter(a => a.group === groupName);
-      const order = Array.isArray(period.accountOrders?.[groupName]) ? period.accountOrders[groupName] : [];
-      const rank = new Map(order.map((id, idx) => [id, idx]));
-      return items.slice().sort((a, b) => {
-        const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
-        const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
-        if (ra !== rb) return ra - rb;
-        return 0;
-      });
-    }
-
-    function moveAccountGroup(groupName, delta) {
-      const p = getActivePeriod();
-      const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
-      const idx = groups.indexOf(groupName);
-      const nextIdx = idx + delta;
-      if (idx < 0 || nextIdx < 0 || nextIdx >= groups.length) return;
-      [groups[idx], groups[nextIdx]] = [groups[nextIdx], groups[idx]];
-      p.accountGroups = groups;
-      persist();
-      render();
-    }
-
-    function moveAccountInGroup(groupName, accId, delta) {
-      const p = getActivePeriod();
-      const ordered = getOrderedAccountsInGroup(p, groupName);
-      const idx = ordered.findIndex(a => a.id === accId);
-      const nextIdx = idx + delta;
-      if (idx < 0 || nextIdx < 0 || nextIdx >= ordered.length) return;
-      const ids = ordered.map(a => a.id);
-      [ids[idx], ids[nextIdx]] = [ids[nextIdx], ids[idx]];
-      p.accountOrders = p.accountOrders || {};
-      p.accountOrders[groupName] = ids;
-      persist();
-      render();
-    }
-
     function hasDirtyInputFocus() {
       const ae = document.activeElement;
       if (!ae) return false;
@@ -951,16 +912,15 @@
       document.getElementById('sum-debt').textContent = fmt(debt);
       document.getElementById('sum-networth').textContent = fmtSigned(assets - debt);
 
-      const nonEmptyGroups = groups.filter(g => p.accounts.some(a => a.group === g));
-      document.getElementById('accounts-list').innerHTML = nonEmptyGroups.map((g, gIdx) => {
-        const items = getOrderedAccountsInGroup(p, g);
+      document.getElementById('accounts-list').innerHTML = groups.map(g => {
+        const items = p.accounts.filter(a=>a.group===g);
+        if (!items.length) return '';
         const total = items.reduce((s,a)=>s+calcPeriodAccountBalance(p,a.id)*Number(a.fxRate||1),0);
-        const gEnc = encodeURIComponent(g);
-        return `<div class="section"><div class="group-hdr"><span>${escapeHtml(g)}</span><span class="group-hdr-right"><span>${fmt(total)}</span><span class="order-btns" onclick="event.stopPropagation();"><button type="button" class="ord-btn" title="Grubu yukarı taşı" ${gIdx===0?'disabled':''} onclick="moveAccountGroup(decodeURIComponent('${gEnc}'), -1)">▲</button><button type="button" class="ord-btn" title="Grubu aşağı taşı" ${gIdx===nonEmptyGroups.length-1?'disabled':''} onclick="moveAccountGroup(decodeURIComponent('${gEnc}'), 1)">▼</button></span></span></div>` +
-          items.map((a, aIdx) => {
+        return `<div class="section"><div class="group-hdr"><span>${escapeHtml(g)}</span><span>${fmt(total)}</span></div>` +
+          items.map(a => {
             const bal = calcPeriodAccountBalance(p,a.id);
             const cur = a.currency && a.currency !== 'TRY' ? ` (${a.currency})` : '';
-            return `<div class="row clickable" onclick="openAccountDetail('${a.id}')"><div class="row-main"><div>${escapeHtml(a.name)}${cur}</div><div class="row-sub">Başlangıç: ${fmt(a.initialBalance)}</div></div><div class="row-right"><div class="amt">${fmt(bal)}</div><div class="order-btns" onclick="event.stopPropagation();"><button type="button" class="ord-btn" title="Yukarı taşı" ${aIdx===0?'disabled':''} onclick="moveAccountInGroup(decodeURIComponent('${gEnc}'), '${a.id}', -1)">▲</button><button type="button" class="ord-btn" title="Aşağı taşı" ${aIdx===items.length-1?'disabled':''} onclick="moveAccountInGroup(decodeURIComponent('${gEnc}'), '${a.id}', 1)">▼</button></div></div></div>`;
+            return `<div class="row clickable" onclick="openAccountDetail('${a.id}')"><div class="row-main"><div>${escapeHtml(a.name)}${cur}</div><div class="row-sub">Başlangıç: ${fmt(a.initialBalance)}</div></div><div class="amt">${fmt(bal)}</div></div>`;
           }).join('') + '</div>';
       }).join('');
 
