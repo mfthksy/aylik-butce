@@ -829,6 +829,11 @@
       return bal;
     }
     const getTxSortDate = t => t.isoDate || normalizeISO(t.date) || '';
+    function isAccountTx(t, accId) {
+      if (!t || !accId) return false;
+      if (t.type === 'TRF') return t.fromId === accId || t.toId === accId;
+      return t.fromId === accId;
+    }
     function sortTxsDesc(arr, scopeKey = 'all') {
       const p = getActivePeriod();
       const customOrder = Array.isArray(p.txOrders?.[scopeKey]) ? p.txOrders[scopeKey] : [];
@@ -847,7 +852,7 @@
       const p = getActivePeriod();
       const baseList = scopeKey === 'all'
         ? p.txs
-        : p.txs.filter(t => t.fromId === scopeKey || t.toId === scopeKey);
+        : p.txs.filter(t => isAccountTx(t, scopeKey));
       const ordered = sortTxsDesc(baseList, scopeKey);
       const idx = ordered.findIndex(t => t.id === txId);
       const nextIdx = idx + delta;
@@ -1071,7 +1076,7 @@
     function openAccountDetail(id) { activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); if(isDesktopLayout())document.body.classList.add('desktop-account-detail'); pushNavTrap(); }
     function renderAccountDetail(id) {
       const p=getActivePeriod(), a=getAcc(p,id); if(!a)return;
-      const rel=sortTxsDesc(p.txs.filter(t=>t.fromId===id||t.toId===id), id);
+      const rel=sortTxsDesc(p.txs.filter(t=>isAccountTx(t,id)), id);
       const inc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+Number(t.amount||0),0);
       const exp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+Number(t.amount||0),0);
       document.getElementById('acc-det-group').textContent=a.group; document.getElementById('acc-det-name').textContent=a.name;
