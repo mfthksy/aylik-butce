@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Aylık Bütçemiz" />
   <link id="pwa-icon-link" rel="icon" type="image/svg+xml" href="" />
   <link id="pwa-apple-icon-link" rel="apple-touch-icon" href="" />
-  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <link id="pwa-manifest-link" href="" />
   <title>AYLIK BÜTÇEMİZ</title>
   <style>
     :root {
@@ -20,6 +20,30 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 92px; }
+
+    /* Kaydırma çubuğu: gizli (fare tekerleği ve dokunmatik kaydırma aktif) */
+    html,
+    body,
+    .desktop-accounts-pane,
+    .desktop-right-pane,
+    .desktop-dock,
+    .modal,
+    .cmp-table-wrap {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    .desktop-accounts-pane::-webkit-scrollbar,
+    .desktop-right-pane::-webkit-scrollbar,
+    .desktop-dock::-webkit-scrollbar,
+    .modal::-webkit-scrollbar,
+    .cmp-table-wrap::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none;
+    }
+
     header { padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 10; }
     .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .hdr-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -902,7 +926,6 @@
           }).join('') + '</div>';
       }).join('');
 
-      // İşlemler filtresi
       const catSel = document.getElementById('flt-category'), accSel = document.getElementById('flt-account');
       if (catSel && accSel) {
         const allCats = Array.from(new Set([...p.categories, ...p.txs.map(t=>t.category).filter(Boolean)]));
@@ -941,7 +964,6 @@
       desktopSyncForm();
     }
 
-    // Bütçe Limitleri
     function renderBudgetsSettings() {
       const p = getActivePeriod();
       document.getElementById('budget-limits-list').innerHTML = p.categories.filter(c=>c!=='TRANSFER').map(c => {
@@ -959,7 +981,6 @@
       persist(); alert('Bütçe limitleri kaydedildi.'); render();
     }
 
-    // Tekrarlayan İşlemler
     function renderRecurringSettings() {
       const p = getActivePeriod();
       const accOpts = p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
@@ -1001,7 +1022,6 @@
       persist(); render(); alert(`${added} tekrarlayan işlem eklendi.`);
     }
 
-    // Otomatik Kategori Kuralları
     function renderRulesSettings() {
       const p = getActivePeriod();
       document.getElementById('rule-category').innerHTML = p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
@@ -1032,7 +1052,6 @@
       }
     }
 
-    // CSV Ekstre İçe Aktarma
     function renderImportSettings() {
       const p = getActivePeriod();
       document.getElementById('imp-acc').innerHTML = p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
@@ -1066,7 +1085,6 @@
       persist(); render(); alert(`${chosen.length} işlem aktarıldı.`);
     }
 
-    // İşlem Bölme (Split)
     function renderSplitRows() {
       const p = getActivePeriod();
       const opts = p.categories.filter(c=>c!=='TRANSFER').map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
@@ -1080,7 +1098,6 @@
       renderSplitRows();
     }
 
-    // Rapor + Bütçe Limiti + Dönem Karşılaştırma
     function setReportMode(m) { reportMode = m; ['INC','EXP','BOTH'].forEach(x=>document.getElementById('rpt-tab-'+x)?.classList.toggle('active',x===m)); renderReport(); }
     function setReportScope(scope) {
       reportScope = scope === 'COMPARE' ? 'COMPARE' : 'SINGLE';
@@ -1157,7 +1174,6 @@
       const dEl = document.getElementById('report-list-desktop'); if (dEl) dEl.innerHTML = html;
     }
 
-    // Hesap Detay (Kredi Kartı Ekstre Özeti)
     function openAccountDetail(id) {
       activeAccountId = id; currentView = 'account-detail'; hideAllViews();
       document.getElementById('view-account-detail').style.display = 'block';
@@ -1188,7 +1204,6 @@
       document.getElementById('acc-det-txs').innerHTML = rel.map(t=>buildTxRowHtml(t,id)).join('') || '<div class="row"><div class="row-sub">Hareket yok.</div></div>';
     }
 
-    // Navigasyon ve Ayarlar
     function switchView(v) {
       currentView = v; if (v==='accounts') activeAccountId = null; hideAllViews();
       document.getElementById('view-'+v).style.display = 'block';
@@ -1226,7 +1241,6 @@
     }
     function goBack() { if (currentView.startsWith('settings-')) openSettings(); else switchView('accounts'); }
 
-    // İşlem CRUD
     function populateSelects() {
       const p = getActivePeriod();
       const opts = p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
@@ -1281,7 +1295,6 @@
     function deleteTx(id) { const p = getActivePeriod(); if (!confirm('Silinsin mi?')) return; p.txs = p.txs.filter(x=>x.id!==id); persist(); render(); }
     function deleteCurrentEditing() { const id = editingTxId; closeModal(); deleteTx(id); }
 
-    // Başlangıç & Kur
     function openInitBalanceModal(id) {
       const p = getActivePeriod(); const a = getAcc(p, id); editingInitAccId = id;
       document.getElementById('init-date-input').value = formatDateTR(todayISO());
@@ -1304,7 +1317,6 @@
       persist(); closeInitModal(); render();
     }
 
-    // Dönem / Kategori / Hesap / Grup
     function renderPeriods() {
       const sel = document.getElementById('settings-period-select');
       sel.innerHTML = state.periods.map(per=>`<option value="${per.id}">${escapeHtml(per.name)}</option>`).join(''); sel.value = state.activePeriodId;
@@ -1375,7 +1387,6 @@
     function saveEditGroup() { const p=getActivePeriod(); const nn=document.getElementById('edit-grp-name-input').value.trim().toLocaleUpperCase('tr-TR'); if(nn){p.accountGroups=p.accountGroups.map(g=>g===editingGrpName?nn:g); p.accounts.forEach(a=>{if(a.group===editingGrpName)a.group=nn;}); persist();} closeEditGrpModal(); renderManageGroups(); render(); }
     function removeAccountGroup(enc) { const p=getActivePeriod(); const g=decodeURIComponent(enc); if(p.accountGroups.length<=1)return; const fb=p.accountGroups.find(x=>x!==g); p.accounts.forEach(a=>{if(a.group===g)a.group=fb;}); p.accountGroups=p.accountGroups.filter(x=>x!==g); persist(); renderManageGroups(); render(); }
 
-    // Yedek & Bulut (Çakışma Kontrolü)
     function exportJSON() { const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz-donemler.json'; a.click(); }
     function triggerImportJSON() { document.getElementById('import-json-input').click(); }
     function handleImportJSON(ev) {
@@ -1424,7 +1435,6 @@
     const migrateLocalToCloud = () => cloudSession?.access_token ? pushToCloud() : openAuthModal();
     const syncNow = () => cloudSession?.access_token ? pullFromCloud(false) : openAuthModal();
 
-    // Masaüstü Formu
     const isDesktopLayout = () => window.matchMedia('(min-width: 980px)').matches;
     function syncDesktopLayoutClass() { document.body.classList.toggle('desktop-ready', isDesktopLayout()); }
     function desktopSyncForm() {
