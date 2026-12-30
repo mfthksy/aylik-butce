@@ -944,7 +944,6 @@
       }
     })();
 
-    // --- Kalan UI & İşlem fonksiyonları ---
     function toggleFilterPanel() { document.getElementById('filter-panel').classList.toggle('open'); }
     function clearSearch() { const i = document.getElementById('flt-search'); if(i) i.value=''; render(); }
     function clearFilters() { filters={dateFrom:'',dateTo:'',category:'ALL',accountId:'ALL',flow:'ALL',search:'',tag:''}; ['flt-date-from','flt-date-to','flt-search','flt-tag'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); render(); }
@@ -1045,8 +1044,41 @@
       document.getElementById('acc-det-txs').innerHTML=rel.map(t=>buildTxRowHtml(t,id)).join('') || '<div class="row"><div class="row-sub">Hareket yok.</div></div>';
     }
 
-    function switchView(v) { currentView=v; if(v==='accounts')activeAccountId=null; hideAllViews(); document.getElementById('view-'+v).style.display='block'; document.getElementById('btn-back').style.display='none'; ['accounts','tx','report'].forEach(k=>document.getElementById('nav-'+k)?.classList.toggle('active',k===v)); if(isDesktopLayout()){document.body.classList.remove('desktop-tx-mode','desktop-report-mode','desktop-settings-menu','desktop-settings-detail','desktop-account-detail','desktop-subview'); if(v==='tx')document.body.classList.add('desktop-tx-mode'); if(v==='report')document.body.classList.add('desktop-report-mode'); ['accounts','tx','report','settings'].forEach(k=>document.getElementById('dock-nav-'+k)?.classList.toggle('active',k===v));} render(); }
-    function openSettings() { currentView='settings'; hideAllViews(); document.getElementById('view-settings').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; if(isDesktopLayout()){document.body.classList.remove('desktop-report-mode','desktop-tx-mode','desktop-subview','desktop-settings-detail','desktop-account-detail');document.body.classList.add('desktop-settings-menu');} render(); }
+    function setActiveDockNav(key) {
+      ['accounts', 'tx', 'report', 'settings'].forEach(k => {
+        document.getElementById('dock-nav-' + k)?.classList.toggle('active', k === key);
+      });
+    }
+
+    function switchView(v) {
+      currentView = v;
+      if (v === 'accounts') activeAccountId = null;
+      hideAllViews();
+      document.getElementById('view-' + v).style.display = 'block';
+      document.getElementById('btn-back').style.display = 'none';
+      ['accounts', 'tx', 'report'].forEach(k => document.getElementById('nav-' + k)?.classList.toggle('active', k === v));
+      if (isDesktopLayout()) {
+        document.body.classList.remove('desktop-tx-mode', 'desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-account-detail', 'desktop-subview');
+        if (v === 'tx') document.body.classList.add('desktop-tx-mode');
+        if (v === 'report') document.body.classList.add('desktop-report-mode');
+        setActiveDockNav(v);
+      }
+      render();
+    }
+
+    function openSettings() {
+      currentView = 'settings';
+      hideAllViews();
+      document.getElementById('view-settings').style.display = 'block';
+      document.getElementById('btn-back').style.display = 'inline-block';
+      if (isDesktopLayout()) {
+        document.body.classList.remove('desktop-report-mode', 'desktop-tx-mode', 'desktop-subview', 'desktop-settings-detail', 'desktop-account-detail');
+        document.body.classList.add('desktop-settings-menu');
+        setActiveDockNav('settings');
+      }
+      render();
+    }
+
     function openSettingsSub(sub) { currentView='settings-'+sub; hideAllViews(); document.getElementById('view-settings-'+sub).style.display='block'; document.getElementById('btn-back').style.display='inline-block'; if(isDesktopLayout()){document.body.classList.add('desktop-subview','desktop-settings-detail');document.getElementById('desktop-side-title').textContent=sub.toUpperCase();} if(sub==='periods')renderPeriods(); if(sub==='budgets')renderBudgetsSettings(); if(sub==='recurring')renderRecurringSettings(); if(sub==='rules')renderRulesSettings(); if(sub==='import')renderImportSettings(); if(sub==='categories')renderCategories(); if(sub==='accounts')renderManageAccounts(); if(sub==='groups')renderManageGroups(); pushNavTrap(); }
     function goBack() { if(currentView.startsWith('settings-'))openSettings(); else switchView('accounts'); }
 
@@ -1112,7 +1144,6 @@
     function exportCSV() { const p=getActivePeriod(), rows=[['Donem','Tarih','Tur','Kaynak','Hedef','Kategori','Tutar','Etiket','Aciklama']]; p.txs.forEach(t=>rows.push([p.name,formatDateTR(t.isoDate||t.date),t.type,getAccName(t.fromId),t.type==='TRF'?getAccName(t.toId):'',t.category,t.amount,(t.tags||[]).join('|'),t.note||''])); const csv='\ufeff'+rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); a.download='aylik-butcemiz.csv'; a.click(); }
     function resetDemo() { const p=getActivePeriod(); if(!confirm(`"${p.name}" sıfırlansın mı?`))return; p.txs=[]; p.accountOrders={}; persist(); render(); }
 
-    // --- ANLIK BULUT SENKRONİZASYON (Token Refresh + Realtime WebSocket + Focus/Polling) ---
     function setSyncUI(st,txt){ const d=document.getElementById('sync-dot'); if(d)d.className='sync-dot '+st; const s=document.getElementById('sync-status-text'); if(s)s.textContent=txt; const ok=Boolean(cloudSession?.access_token); const a=document.getElementById('btn-auth-settings'); if(a)a.style.display=ok?'none':'flex'; const l=document.getElementById('btn-logout-settings'); if(l)l.style.display=ok?'flex':'none'; const c=document.getElementById('cloud-account-info'); if(c)c.textContent=ok?`Bağlı: ${cloudSession.user?.email||''}`:'Yerel mod'; }
     function openAuthModal(){ document.getElementById('auth-modal').classList.add('open'); }
     function closeAuthModal(){ document.getElementById('auth-modal').classList.remove('open'); }
