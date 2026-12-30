@@ -50,7 +50,6 @@
     .cfg-note { font-size: 11px; color: var(--muted); line-height: 1.45; margin-bottom: 10px; }
     .period-card { margin: 14px; background: var(--panel); border-radius: 14px; padding: 14px; border: 1px solid var(--border); text-align: center; }
     .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-    .bars-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
     .bar-box { background: var(--panel-2); border-radius: 10px; padding: 10px; }
     .bar-box.inc .val { color: var(--green); font-size: 17px; font-weight: 700; }
     .bar-box.exp .val { color: var(--red); font-size: 17px; font-weight: 700; }
@@ -271,11 +270,6 @@
           <div class="bars">
             <div class="bar-box inc"><div class="sub">GELİR</div><div class="val" id="sum-inc">0,00 ₺</div></div>
             <div class="bar-box exp"><div class="sub">GİDER</div><div class="val" id="sum-exp">0,00 ₺</div></div>
-          </div>
-          <div class="bars-3">
-            <div class="bar-box"><div class="sub">VARLIK</div><div class="val" id="sum-assets" style="color:var(--green);font-size:13px;font-weight:700;">0,00 ₺</div></div>
-            <div class="bar-box"><div class="sub">BORÇ</div><div class="val" id="sum-debt" style="color:var(--red);font-size:13px;font-weight:700;">0,00 ₺</div></div>
-            <div class="bar-box"><div class="sub">NET VARLIK</div><div class="val" id="sum-networth" style="color:var(--accent);font-size:13px;font-weight:700;">0,00 ₺</div></div>
           </div>
           <div class="net-box" id="sum-net-box">
             <span class="sub" style="margin:0;">DÖNEM NETİ</span>
@@ -902,15 +896,6 @@
       const netEl = document.getElementById('sum-net');
       netEl.textContent = fmtSigned(net);
       netEl.className = 'val ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : 'neu');
-
-      let assets = 0, debt = 0;
-      p.accounts.forEach(a => {
-        const balTRY = calcPeriodAccountBalance(p, a.id) * Number(a.fxRate || 1);
-        if (balTRY >= 0) assets += balTRY; else debt += Math.abs(balTRY);
-      });
-      document.getElementById('sum-assets').textContent = fmt(assets);
-      document.getElementById('sum-debt').textContent = fmt(debt);
-      document.getElementById('sum-networth').textContent = fmtSigned(assets - debt);
 
       document.getElementById('accounts-list').innerHTML = groups.map(g => {
         const items = p.accounts.filter(a=>a.group===g);
