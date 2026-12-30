@@ -948,11 +948,24 @@
         .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
     }
 
-    function pushNavTrap() { try { history.pushState({ appGuard: true }, '', location.href); historyReady = true; } catch {} }
+    function pushNavTrap() {
+      try {
+        history.pushState({ appGuard: true, view: currentView }, '', location.href);
+        historyReady = true;
+      } catch {}
+    }
+
     window.addEventListener('popstate', () => {
       const openModalEl = document.querySelector('.modal-backdrop.open');
-      if (openModalEl) { openModalEl.classList.remove('open'); pushNavTrap(); return; }
-      if (currentView !== 'accounts') { goBack(); pushNavTrap(); }
+      if (openModalEl) {
+        openModalEl.classList.remove('open');
+        pushNavTrap();
+        return;
+      }
+      if (currentView !== 'accounts') {
+        goBack();
+        pushNavTrap();
+      }
     });
 
     function buildTxRowHtml(t, focusAcc = null, listMeta = null, runningMap = null) {
@@ -1216,6 +1229,7 @@
         document.body.classList.add('desktop-settings-menu');
         setActiveDockNav('settings');
       }
+      pushNavTrap();
       render();
     }
 
