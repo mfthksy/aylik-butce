@@ -169,6 +169,7 @@
     button.danger { background: rgba(217,75,75,0.2); border: 1px solid var(--red); color: #ff9c9c; font-weight: 600; cursor: pointer; }
     .nav { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: #121719; border-top: 1px solid var(--border); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); gap: 2px; z-index: 20; }
     .nav button { background: none; border: none; color: var(--muted); font-size: 10.5px; line-height: 1.15; letter-spacing: 0.2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 52px; padding: 6px 2px; border-radius: 10px; cursor: pointer; }
+    .nav button svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
     .nav button.active { color: var(--text); font-weight: 700; background: rgba(255, 255, 255, 0.05); }
     .toolbar { display: flex; gap: 8px; padding: 0 14px 12px; }
     .toolbar button { flex: 1; padding: 9px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 12px; cursor: pointer; }
@@ -645,11 +646,26 @@
   </div>
 
   <nav class="nav">
-    <button class="active" id="nav-accounts" onclick="switchView('accounts')"><span>HESAPLAR</span></button>
-    <button id="nav-tx" onclick="switchView('tx')"><span>İŞLEMLER</span></button>
-    <button id="nav-report" onclick="switchView('report')"><span>RAPOR</span></button>
-    <button onclick="openTx('INC', activeAccountId)" style="color:var(--green);"><span>GELİR</span></button>
-    <button onclick="openTx('EXP', activeAccountId)" style="color:var(--red);"><span>GİDER</span></button>
+    <button class="active" id="nav-accounts" onclick="switchView('accounts')">
+      <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+      <span>HESAPLAR</span>
+    </button>
+    <button id="nav-tx" onclick="switchView('tx')">
+      <svg viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+      <span>İŞLEMLER</span>
+    </button>
+    <button id="nav-report" onclick="switchView('report')">
+      <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/></svg>
+      <span>RAPOR</span>
+    </button>
+    <button onclick="openTx('INC', activeAccountId)" style="color:var(--green);">
+      <svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>
+      <span>GELİR</span>
+    </button>
+    <button onclick="openTx('EXP', activeAccountId)" style="color:var(--red);">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m18 13-6 6-6-6"/></svg>
+      <span>GİDER</span>
+    </button>
   </nav>
 
   <script>
@@ -830,12 +846,6 @@
       return bal;
     }
 
-    /**
-     * İleriye doğru kümülatif bakiye hesabı:
-     * Liste ekranda "yeni -> eski" (DESC) gösterildiği için, görünür sıranın
-     * en altındaki (en eski / ilk) işlemden başlayıp yukarıya doğru toplar.
-     * Böylece ▲/▼ ile sıralama değiştiğinde bakiye de o sıraya göre yeniden akar.
-     */
     function computeRunningBalancesByTx(period, scopeKey = null) {
       const running = new Map();
       period.accounts.forEach(a => {
