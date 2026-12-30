@@ -831,19 +831,27 @@
     }
 
     /**
-     * Dönem içindeki tüm işlemlerin kronolojik akışına göre her hesap için
-     * "işlem girildikten sonraki bakiye" (txId -> { fromAfter, toAfter, balanceAfter }) haritasını üretir.
+     * Dönem içindeki işlemlerin (varsa kullanıcı özel sırası txOrders[scopeKey] dahil)
+     * görünür sırasına göre her satırın "işlem girildikten sonraki bakiye"sini hesaplar.
      */
-    function computeRunningBalancesByTx(period) {
+    function computeRunningBalancesByTx(period, scopeKey = null) {
       const balances = new Map();
-      const hasOpenByAcc = new Map();
       period.accounts.forEach(a => {
         const hasOpen = period.txs.some(t => t.isOpeningBalance && t.fromId === a.id);
-        hasOpenByAcc.set(a.id, hasOpen);
         balances.set(a.id, hasOpen ? 0 : Number(a.initialBalance || 0));
       });
 
-      const chrono = period.txs.slice().sort((a, b) => {
+      const customOrder = (scopeKey && Array.isArray(period.txOrders?.[scopeKey]))
+        ? period.txOrders[scopeKey]
+        : null;
+      const rank = customOrder ? new Map(customOrder.map((id, idx) => [id, idx])) : null;
+
+      const ordered = period.txs.slice().sort((a, b) => {
+        if (rank) {
+          const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
+          const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
+          if (ra !== rb) return ra - rb;
+        }
         const da = getTxSortDate(a);
         const db = getTxSortDate(b);
         if (da !== db) return da.localeCompare(db);
@@ -854,31 +862,29 @@
       });
 
       const map = new Map();
-      for (const t of chrono) {
+      const running = new Map(balances);
+
+      for (let i = ordered.length - 1; i >= 0; i--) {
+        const t = ordered[i];
         const amt = Number(t.amount || 0);
         const fromId = t.fromId;
         const toId = t.toId;
 
-        if (!balances.has(fromId)) balances.set(fromId, 0);
-        if (t.type === 'TRF' && toId && !balances.has(toId)) balances.set(toId, 0);
+        if (!running.has(fromId)) running.set(fromId, 0);
+        if (t.type === 'TRF' && toId && !running.has(toId)) running.set(toId, 0);
 
-        let fromAfter = balances.get(fromId);
-        let toAfter = toId ? balances.get(toId) : 0;
+        const fromAfter = running.get(fromId);
+        const toAfter = toId ? running.get(toId) : 0;
+        map.set(t.id, { fromAfter, toAfter });
 
         if (t.type === 'INC') {
-          fromAfter += amt;
-          balances.set(fromId, fromAfter);
+          running.set(fromId, fromAfter - amt);
         } else if (t.type === 'EXP') {
-          fromAfter -= amt;
-          balances.set(fromId, fromAfter);
+          running.set(fromId, fromAfter + amt);
         } else if (t.type === 'TRF' && fromId !== toId) {
-          fromAfter -= amt;
-          toAfter += amt;
-          balances.set(fromId, fromAfter);
-          balances.set(toId, toAfter);
+          running.set(fromId, fromAfter + amt);
+          running.set(toId, toAfter - amt);
         }
-
-        map.set(t.id, { fromAfter, toAfter });
       }
       return map;
     }
@@ -967,7 +973,7 @@
 
     function render() {
       const p = getActivePeriod();
-      const runningMap = computeRunningBalancesByTx(p);
+      const runningMap = computeRunningBalancesByTx(p, 'all');
       const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
       document.getElementById('period-card-label').textContent = `${p.name} • AÇIK`;
       document.getElementById('hdr-sub').textContent = cloudSession?.user?.email ? `${cloudSession.user.email} • ${p.name}` : `Misafir • ${p.name}`;
@@ -1150,7 +1156,7 @@
     function openAccountDetail(id) { activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); if(isDesktopLayout())document.body.classList.add('desktop-account-detail'); pushNavTrap(); }
     function renderAccountDetail(id) {
       const p=getActivePeriod(), a=getAcc(p,id); if(!a)return;
-      const runningMap = computeRunningBalancesByTx(p);
+      const runningMap = computeRunningBalancesByTx(p, id);
       const rel=sortTxsDesc(p.txs.filter(t=>isAccountTx(t,id)), id);
       const inc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+Number(t.amount||0),0);
       const exp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+Number(t.amount||0),0);
