@@ -732,7 +732,7 @@
     function makeDefaultState() {
       const pId = 'p_' + Date.now();
       return {
-        updatedAt: new Date().toISOString(),
+        updatedAt: new Date(0).toISOString(),
         activePeriodId: pId,
         recurringRules: [],
         categoryRules: [
@@ -752,6 +752,14 @@
           txOrders: {}
         }]
       };
+    }
+
+    function hasMeaningfulData(st) {
+      if (!st || !Array.isArray(st.periods)) return false;
+      return st.periods.some(p =>
+        (Array.isArray(p.txs) && p.txs.length > 0) ||
+        (Array.isArray(p.accounts) && p.accounts.some(a => Number(a.initialBalance || 0) !== 0))
+      );
     }
 
     function validateBackupSchema(rawObj) {
@@ -785,7 +793,7 @@
       const activePeriodId = periods.some(p => p.id === rawObj.activePeriodId) ? rawObj.activePeriodId : periods[periods.length - 1].id;
       periods.forEach(p => { p.closed = p.id !== activePeriodId; });
       return {
-        updatedAt: rawObj.updatedAt || new Date().toISOString(),
+        updatedAt: rawObj.updatedAt || new Date(0).toISOString(),
         activePeriodId,
         recurringRules: Array.isArray(rawObj.recurringRules) ? rawObj.recurringRules : [],
         categoryRules: Array.isArray(rawObj.categoryRules) ? rawObj.categoryRules : [],
@@ -807,8 +815,69 @@
     let comparePeriodIds = [], editingTxId = null, editingInitAccId = null, editingAccId = null, editingGrpName = null, editingPeriodId = null;
     let carryDraftMap = {}, importPreviewRows = [], splitDraftRows = [];
     let filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL', search:'', tag:'' };
-    let cloudSyncTimer = null, historyReady = false, desktopEditingTxId = null, modalNavTrapActive = false;
-    let realtimeSocket = null, pollIntervalId = null, isSyncingInFlight = false, pendingRemoteData = null;
+    let cloudSyncTimer = null, desktopEditingTxId = null;
+    let realtimeSocket = null, pollIntervalId = null, isSyncingInFlight = false, isPushingInFlight = false, pushQueued = false, pendingRemoteData = null;
+
+    /* =====================================================================
+       MERKEZİ GEZİNME KORUMASI (NavGuard)
+       ===================================================================== */
+    const MODAL_IDS = ['modal', 'init-modal', 'edit-acc-modal', 'edit-grp-modal', 'edit-period-modal'];
+    const NavGuard = {
+      trapDepth: 0,
+      ignoreNextPop: 0,
+      ensureTrap(tag = 'view') {
+        try {
+          history.pushState({ appGuard: true, view: currentView, tag }, '', location.href);
+          this.trapDepth = Math.min(this.trapDepth + 1, 8);
+        } catch {}
+      },
+      openModal(id, onOpen) {
+        if (typeof onOpen === 'function') onOpen();
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('open');
+        this.ensureTrap('modal:' + id);
+      },
+      closeModal(id, onClose) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+        if (typeof onClose === 'function') onClose();
+        if (this.trapDepth > 0) {
+          this.trapDepth--;
+          this.ignoreNextPop++;
+          try { history.back(); } catch { this.ignoreNextPop = Math.max(0, this.ignoreNextPop - 1); }
+        }
+      },
+      getOpenModalId() {
+        for (const id of MODAL_IDS) {
+          if (document.getElementById(id)?.classList.contains('open')) return id;
+        }
+        return null;
+      },
+      handlePopState() {
+        if (this.ignoreNextPop > 0) {
+          this.ignoreNextPop--;
+          return;
+        }
+        this.trapDepth = Math.max(0, this.trapDepth - 1);
+        const openId = this.getOpenModalId();
+        if (openId) {
+          const el = document.getElementById(openId);
+          if (el) el.classList.remove('open');
+          if (openId === 'modal') editingTxId = null;
+          this.ensureTrap('after-modal');
+          return;
+        }
+        if (currentView !== 'accounts') {
+          goBack();
+          this.ensureTrap('after-back');
+        } else {
+          this.ensureTrap('root-guard');
+        }
+      }
+    };
+
+    window.addEventListener('popstate', () => NavGuard.handlePopState());
 
     const getActivePeriod = () => { state = normalizeState(state); return state.periods.find(p => p.id === state.activePeriodId) || state.periods[0]; };
     const getAcc = (p, id) => p.accounts.find(a => a.id === id);
@@ -818,16 +887,22 @@
     function hasDirtyInputFocus() {
       const ae = document.activeElement;
       if (!ae) return false;
-      if (document.getElementById('modal')?.classList.contains('open')) return true;
+      if (NavGuard.getOpenModalId()) return true;
       return ['INPUT','TEXTAREA','SELECT'].includes(ae.tagName) && ae.id !== 'flt-search';
     }
 
+    function bumpUpdatedAt() {
+      const prev = Date.parse(state.updatedAt || 0) || 0;
+      const next = Math.max(Date.now(), prev + 1);
+      state.updatedAt = new Date(next).toISOString();
+    }
+
     function persist() {
-      state.updatedAt = new Date().toISOString();
+      bumpUpdatedAt();
       localStorage.setItem(getStorageKey(cloudSession), JSON.stringify(state));
       if (!cloudSession?.access_token || !cloudSession?.user?.id) return;
       clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(() => { pushToCloud().catch(()=>{}); }, 150);
+      cloudSyncTimer = setTimeout(() => { SyncEngine.push().catch(()=>{}); }, 120);
     }
 
     function calcPeriodAccountBalance(period, accId) {
@@ -852,53 +927,30 @@
         const hasOpen = period.txs.some(t => t.isOpeningBalance && t.fromId === a.id);
         running.set(a.id, hasOpen ? 0 : Number(a.initialBalance || 0));
       });
-
-      const customOrder = (scopeKey && Array.isArray(period.txOrders?.[scopeKey]))
-        ? period.txOrders[scopeKey]
-        : null;
+      const customOrder = (scopeKey && Array.isArray(period.txOrders?.[scopeKey])) ? period.txOrders[scopeKey] : null;
       const rank = customOrder ? new Map(customOrder.map((id, idx) => [id, idx])) : null;
-
       const orderedDesc = period.txs.slice().sort((a, b) => {
         if (rank) {
           const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
           const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
           if (ra !== rb) return ra - rb;
         }
-        const da = getTxSortDate(a);
-        const db = getTxSortDate(b);
+        const da = getTxSortDate(a), db = getTxSortDate(b);
         if (da !== db) return db.localeCompare(da);
-        const sa = Number(a.seq || 0);
-        const sb = Number(b.seq || 0);
+        const sa = Number(a.seq || 0), sb = Number(b.seq || 0);
         if (sa !== sb) return sb - sa;
         return String(b.id || '').localeCompare(String(a.id || ''));
       });
-
       const map = new Map();
       for (let i = orderedDesc.length - 1; i >= 0; i--) {
         const t = orderedDesc[i];
-        const amt = Number(t.amount || 0);
-        const fromId = t.fromId;
-        const toId = t.toId;
-
+        const amt = Number(t.amount || 0), fromId = t.fromId, toId = t.toId;
         if (!running.has(fromId)) running.set(fromId, 0);
         if (t.type === 'TRF' && toId && !running.has(toId)) running.set(toId, 0);
-
-        let fromAfter = running.get(fromId);
-        let toAfter = toId ? running.get(toId) : 0;
-
-        if (t.type === 'INC') {
-          fromAfter += amt;
-          running.set(fromId, fromAfter);
-        } else if (t.type === 'EXP') {
-          fromAfter -= amt;
-          running.set(fromId, fromAfter);
-        } else if (t.type === 'TRF' && fromId !== toId) {
-          fromAfter -= amt;
-          toAfter += amt;
-          running.set(fromId, fromAfter);
-          running.set(toId, toAfter);
-        }
-
+        let fromAfter = running.get(fromId), toAfter = toId ? running.get(toId) : 0;
+        if (t.type === 'INC') { fromAfter += amt; running.set(fromId, fromAfter); }
+        else if (t.type === 'EXP') { fromAfter -= amt; running.set(fromId, fromAfter); }
+        else if (t.type === 'TRF' && fromId !== toId) { fromAfter -= amt; toAfter += amt; running.set(fromId, fromAfter); running.set(toId, toAfter); }
         map.set(t.id, { fromAfter, toAfter });
       }
       return map;
@@ -926,9 +978,7 @@
 
     function moveTxInList(scopeKey, txId, delta) {
       const p = getActivePeriod();
-      const baseList = scopeKey === 'all'
-        ? p.txs
-        : p.txs.filter(t => isAccountTx(t, scopeKey));
+      const baseList = scopeKey === 'all' ? p.txs : p.txs.filter(t => isAccountTx(t, scopeKey));
       const ordered = sortTxsDesc(baseList, scopeKey);
       const idx = ordered.findIndex(t => t.id === txId);
       const nextIdx = idx + delta;
@@ -948,48 +998,6 @@
         .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
     }
 
-    function pushNavTrap(extra = {}) {
-      try {
-        history.pushState({ appGuard: true, view: currentView, ...extra }, '', location.href);
-        historyReady = true;
-      } catch {}
-    }
-
-    function getOpenModalEl() {
-      return document.querySelector('.modal-backdrop.open');
-    }
-
-    window.addEventListener('popstate', () => {
-      const openModalEl = getOpenModalEl();
-      if (openModalEl) {
-        if (openModalEl.id === 'modal') {
-          modalNavTrapActive = false;
-          openModalEl.classList.remove('open');
-          editingTxId = null;
-        } else if (openModalEl.id === 'init-modal') {
-          openModalEl.classList.remove('open');
-        } else if (openModalEl.id === 'edit-acc-modal') {
-          openModalEl.classList.remove('open');
-        } else if (openModalEl.id === 'edit-grp-modal') {
-          openModalEl.classList.remove('open');
-        } else if (openModalEl.id === 'edit-period-modal') {
-          openModalEl.classList.remove('open');
-        } else {
-          openModalEl.classList.remove('open');
-        }
-        if (currentView !== 'accounts') {
-          pushNavTrap();
-        }
-        return;
-      }
-      if (currentView !== 'accounts') {
-        goBack();
-        pushNavTrap();
-      } else {
-        pushNavTrap();
-      }
-    });
-
     function buildTxRowHtml(t, focusAcc = null, listMeta = null, runningMap = null) {
       let color='var(--accent)', prefix='⇄', sub = `${getAccName(t.fromId)} → ${getAccName(t.toId)}`;
       if (t.type==='INC') { color='var(--green)'; prefix='+'; sub=getAccName(t.fromId); }
@@ -1001,7 +1009,6 @@
       const splitBadge = (t.splits && t.splits.length > 1) ? `<span class="tag-pill">${t.splits.length} parça</span>` : '';
       const futureBadge = future ? '<span class="future-tag">İLERİ TARİH</span>' : '';
       const orderButtonsHtml = listMeta ? `<span class="order-btns"><button type="button" class="ord-btn" title="Yukarı taşı" ${listMeta.isFirst?'disabled':''} onclick="moveTxInList('${listMeta.scopeKey}','${t.id}',-1)">▲</button><button type="button" class="ord-btn" title="Aşağı taşı" ${listMeta.isLast?'disabled':''} onclick="moveTxInList('${listMeta.scopeKey}','${t.id}',1)">▼</button></span>` : '';
-
       const rm = runningMap?.get(t.id);
       let balAfterHtml = '';
       if (rm) {
@@ -1017,7 +1024,6 @@
           balAfterHtml = `<div class="bal-after">Bakiye: ${fmt(rm.fromAfter)}</div>`;
         }
       }
-
       return `<div class="row ${future ? (t.type==='EXP'?'future-tx future-exp':'future-tx') : ''}"><div class="row-main"><div>${escapeHtml(t.category)}${t.note?' • '+escapeHtml(t.note):''}${splitBadge}${tagsHtml}${futureBadge}</div><div class="row-sub">${escapeHtml(sub)} • ${formatDateTR(rawDate)}</div><div class="tx-actions"><button class="mini-btn" onclick="editTx('${t.id}')">Düzenle</button><button class="mini-btn del" onclick="deleteTx('${t.id}')">Sil</button>${orderButtonsHtml}</div></div><div class="row-right"><div class="amt" style="color:${color}">${prefix} ${fmt(t.amount)}</div>${balAfterHtml}</div></div>`;
     }
 
@@ -1203,7 +1209,7 @@
       document.getElementById('report-list').innerHTML=html; const dEl=document.getElementById('report-list-desktop'); if(dEl)dEl.innerHTML=html;
     }
 
-    function openAccountDetail(id) { activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); if(isDesktopLayout())document.body.classList.add('desktop-account-detail'); pushNavTrap({ sub: 'account-detail' }); }
+    function openAccountDetail(id) { activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); if(isDesktopLayout())document.body.classList.add('desktop-account-detail'); NavGuard.ensureTrap('account-detail'); }
     function renderAccountDetail(id) {
       const p=getActivePeriod(), a=getAcc(p,id); if(!a)return;
       const runningMap = computeRunningBalancesByTx(p, id);
@@ -1239,7 +1245,7 @@
         setActiveDockNav(v);
       }
       render();
-      if (v !== 'accounts') pushNavTrap();
+      if (v !== 'accounts') NavGuard.ensureTrap('view:' + v);
     }
 
     function openSettings() {
@@ -1252,294 +1258,31 @@
         document.body.classList.add('desktop-settings-menu');
         setActiveDockNav('settings');
       }
-      pushNavTrap();
       render();
+      NavGuard.ensureTrap('settings');
     }
 
-    function openSettingsSub(sub) { currentView='settings-'+sub; hideAllViews(); document.getElementById('view-settings-'+sub).style.display='block'; document.getElementById('btn-back').style.display='inline-block'; if(isDesktopLayout()){document.body.classList.add('desktop-subview','desktop-settings-detail');document.getElementById('desktop-side-title').textContent=sub.toUpperCase();} if(sub==='periods')renderPeriods(); if(sub==='budgets')renderBudgetsSettings(); if(sub==='recurring')renderRecurringSettings(); if(sub==='rules')renderRulesSettings(); if(sub==='import')renderImportSettings(); if(sub==='categories')renderCategories(); if(sub==='accounts')renderManageAccounts(); if(sub==='groups')renderManageGroups(); pushNavTrap({ sub }); }
+    function openSettingsSub(sub) {
+      currentView='settings-'+sub; hideAllViews(); document.getElementById('view-settings-'+sub).style.display='block'; document.getElementById('btn-back').style.display='inline-block';
+      if(isDesktopLayout()){document.body.classList.add('desktop-subview','desktop-settings-detail');document.getElementById('desktop-side-title').textContent=sub.toUpperCase();}
+      if(sub==='periods')renderPeriods(); if(sub==='budgets')renderBudgetsSettings(); if(sub==='recurring')renderRecurringSettings(); if(sub==='rules')renderRulesSettings(); if(sub==='import')renderImportSettings(); if(sub==='categories')renderCategories(); if(sub==='accounts')renderManageAccounts(); if(sub==='groups')renderManageGroups();
+      NavGuard.ensureTrap('settings:' + sub);
+    }
     function goBack() { if(currentView.startsWith('settings-'))openSettings(); else switchView('accounts'); }
 
     function populateSelects() { const p=getActivePeriod(), opts=p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join(''); document.getElementById('tx-from').innerHTML=opts; document.getElementById('tx-to').innerHTML=opts; document.getElementById('tx-cat').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); }
     function openTx(m, defFrom=null) {
-      editingTxId=null; populateSelects(); setMode(m); splitDraftRows=[]; renderSplitRows();
-      document.getElementById('modal-title').textContent='Yeni İşlem';
-      document.getElementById('btn-modal-del').style.display='none';
-      document.getElementById('tx-date').value=todayISO();
-      document.getElementById('tx-amount').value='';
-      document.getElementById('tx-note').value='';
-      document.getElementById('tx-tags').value='';
-      if(defFrom)document.getElementById('tx-from').value=defFrom;
-      document.getElementById('modal').classList.add('open');
-      modalNavTrapActive = true;
-      pushNavTrap({ modal: 'tx' });
+      NavGuard.openModal('modal', () => {
+        editingTxId=null; populateSelects(); setMode(m); splitDraftRows=[]; renderSplitRows();
+        document.getElementById('modal-title').textContent='Yeni İşlem';
+        document.getElementById('btn-modal-del').style.display='none';
+        document.getElementById('tx-date').value=todayISO();
+        document.getElementById('tx-amount').value='';
+        document.getElementById('tx-note').value='';
+        document.getElementById('tx-tags').value='';
+        if(defFrom)document.getElementById('tx-from').value=defFrom;
+      });
     }
     function editTx(id) {
       const p=getActivePeriod(), t=p.txs.find(x=>x.id===id); if(!t)return;
-      editingTxId=id; populateSelects(); setMode(t.type);
-      document.getElementById('modal-title').textContent='İşlemi Düzenle';
-      document.getElementById('btn-modal-del').style.display='block';
-      document.getElementById('tx-date').value=normalizeISO(t.isoDate||t.date)||todayISO();
-      document.getElementById('tx-amount').value=t.amount;
-      document.getElementById('tx-from').value=t.fromId;
-      if(t.toId)document.getElementById('tx-to').value=t.toId;
-      if(t.category&&t.type!=='TRF')document.getElementById('tx-cat').value=t.category;
-      document.getElementById('tx-note').value=t.note||'';
-      document.getElementById('tx-tags').value=(t.tags||[]).join(', ');
-      splitDraftRows=Array.isArray(t.splits)?structuredClone(t.splits):[]; renderSplitRows();
-      document.getElementById('modal').classList.add('open');
-      modalNavTrapActive = true;
-      pushNavTrap({ modal: 'tx-edit' });
-    }
-    function closeModal() {
-      document.getElementById('modal').classList.remove('open');
-      editingTxId=null;
-      if (modalNavTrapActive) {
-        modalNavTrapActive = false;
-        try { history.back(); } catch {}
-      }
-    }
-    function setMode(m) { mode=m; ['EXP','INC','TRF'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===m)); document.getElementById('wrap-to').style.display=m==='TRF'?'block':'none'; document.getElementById('wrap-cat').style.display=m==='TRF'?'none':'block'; }
-    function saveTx() {
-      const p=getActivePeriod(), isoDate=normalizeISO(document.getElementById('tx-date').value);
-      if(!isoDate)return alert('Geçerli bir tarih seçin.');
-      const validSplits=splitDraftRows.filter(s=>Number(s.amount)>0);
-      const totalAmount=validSplits.length?validSplits.reduce((s,x)=>s+Number(x.amount),0):parseFloat(document.getElementById('tx-amount').value);
-      if(!totalAmount||totalAmount<=0)return;
-      const tags=(document.getElementById('tx-tags').value||'').split(',').map(s=>s.trim().replace(/^#/,'')).filter(Boolean);
-      const rec={type:mode,amount:totalAmount,fromId:document.getElementById('tx-from').value,toId:document.getElementById('tx-to').value,category:mode==='TRF'?'Transfer':(validSplits.length?validSplits[0].category:document.getElementById('tx-cat').value),note:document.getElementById('tx-note').value.trim(),tags,splits:validSplits.length?validSplits:undefined,isoDate,date:formatDateTR(isoDate)};
-      if(editingTxId){const i=p.txs.findIndex(x=>x.id===editingTxId); if(i!==-1)p.txs[i]={...p.txs[i],...rec};} else p.txs.push({id:uid('tx'),seq:p.txs.length+1,...rec});
-      persist(); closeModal(); render();
-    }
-    function deleteTx(id) { const p=getActivePeriod(); if(!confirm('Silinsin mi?'))return; p.txs=p.txs.filter(x=>x.id!==id); persist(); render(); }
-    function deleteCurrentEditing() { const id=editingTxId; closeModal(); deleteTx(id); }
-
-    function openInitBalanceModal(id) { const p=getActivePeriod(), a=getAcc(p,id); editingInitAccId=id; document.getElementById('init-date-input').value=todayISO(); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-curr-input').value=a.currency||'TRY'; document.getElementById('init-fx-input').value=a.fxRate||1; document.getElementById('init-cat-input').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); document.getElementById('init-note-input').value='Başlangıç bakiyesi'; document.getElementById('init-modal').classList.add('open'); pushNavTrap({ modal: 'init' }); }
-    function closeInitModal() { document.getElementById('init-modal').classList.remove('open'); }
-    function saveInitBalance() { const p=getActivePeriod(), a=getAcc(p,editingInitAccId), val=parseFloat(document.getElementById('init-balance-input').value)||0, isoDate=normalizeISO(document.getElementById('init-date-input').value)||todayISO(); a.initialBalance=val; a.currency=document.getElementById('init-curr-input').value||'TRY'; a.fxRate=parseFloat(document.getElementById('init-fx-input').value)||1; p.txs=p.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0)p.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:0,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value,isoDate,date:formatDateTR(isoDate),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
-
-    function renderPeriods() {
-      const sel=document.getElementById('settings-period-select'); sel.innerHTML=state.periods.map(per=>`<option value="${per.id}">${escapeHtml(per.name)}</option>`).join(''); sel.value=state.activePeriodId;
-      const opts=state.periods.map(per=>`<option value="${per.id}">${escapeHtml(per.name)}</option>`).join(''); document.getElementById('carry-src-period').innerHTML=opts; document.getElementById('carry-dst-period').innerHTML=opts; syncCarryDraftFromTarget();
-      document.getElementById('per-count').textContent=`${state.periods.length} dönem`;
-      document.getElementById('periods-list').innerHTML=state.periods.map((per,i)=>`<div class="row"><div class="row-main"><div>${i+1}. ${escapeHtml(per.name)} ${per.id===state.activePeriodId?'<span class="future-tag">AKTİF</span>':''}</div><div class="row-sub">${per.txs.length} işlem</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditPeriodModal('${per.id}')">Ad</button><button class="mini-btn del" onclick="deletePeriod('${per.id}')">Sil</button></div></div>`).join('');
-    }
-    function switchPeriod(id) { state.activePeriodId=id; state.periods.forEach(p=>p.closed=p.id!==id); persist(); render(); }
-    function addPeriodSimple() { const ref=getActivePeriod(), name=(document.getElementById('new-period-name').value||'').trim()||`Dönem ${state.periods.length+1}`; const np={id:'p_'+Date.now(),name,closed:true,accountGroups:[...ref.accountGroups],accounts:ref.accounts.map(a=>({...a,initialBalance:0})),categories:[...ref.categories],budgets:{...ref.budgets},txs:[],accountOrders:{},txOrders:{}}; if(document.getElementById('new-period-pos').value==='start')state.periods.unshift(np); else state.periods.push(np); document.getElementById('new-period-name').value=''; persist(); renderPeriods(); render(); }
-    function openEditPeriodModal(id) { editingPeriodId=id; document.getElementById('edit-period-name-input').value=state.periods.find(p=>p.id===id)?.name||''; document.getElementById('edit-period-modal').classList.add('open'); pushNavTrap({ modal: 'period' }); }
-    function closeEditPeriodModal() { document.getElementById('edit-period-modal').classList.remove('open'); }
-    function saveEditPeriod() { const per=state.periods.find(p=>p.id===editingPeriodId); if(per){per.name=document.getElementById('edit-period-name-input').value.trim()||per.name; persist();} closeEditPeriodModal(); renderPeriods(); render(); }
-    function deletePeriod(id) { if(state.periods.length<=1)return; state.periods=state.periods.filter(p=>p.id!==id); if(state.activePeriodId===id)state.activePeriodId=state.periods[0].id; persist(); renderPeriods(); render(); }
-    function syncCarryDraftFromTarget() { const src=state.periods.find(p=>p.id===document.getElementById('carry-src-period').value), dst=state.periods.find(p=>p.id===document.getElementById('carry-dst-period').value); if(!src||!dst)return; carryDraftMap={}; dst.accounts.forEach(a=>carryDraftMap[a.id]=0); document.getElementById('carry-accounts-list').innerHTML=dst.accounts.map(a=>{const sa=src.accounts.find(x=>x.id===a.id)||src.accounts.find(x=>x.name===a.name), refBal=sa?calcPeriodAccountBalance(src,sa.id):0; return `<div class="opening-row"><div class="opening-row-top"><strong>${escapeHtml(a.name)}</strong><span>${fmt(refBal)}</span></div><div class="opening-row-controls"><input type="number" step="0.01" value="${carryDraftMap[a.id]||0}" onchange="carryDraftMap['${a.id}']=parseFloat(this.value)||0" /><button class="mini-btn" onclick="carryDraftMap['${a.id}']=${refBal};syncCarryDraftFromTarget();">Ekle</button></div></div>`;}).join(''); }
-    function applyCarryToTarget() { const dst=state.periods.find(p=>p.id===document.getElementById('carry-dst-period').value); if(!dst)return; dst.accounts.forEach(a=>{const v=Number(carryDraftMap[a.id]||0); a.initialBalance=v; dst.txs=dst.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(v!==0)dst.txs.push({id:'open_'+a.id+'_'+dst.id,seq:0,type:v>=0?'INC':'EXP',amount:Math.abs(v),fromId:a.id,toId:a.id,category:'NAKİT',note:'Devir',isoDate:todayISO(),date:formatDateTR(todayISO()),isOpeningBalance:true});}); persist(); render(); }
-
-    function renderCategories() { const p=getActivePeriod(); document.getElementById('cat-count').textContent=`${p.categories.length}`; document.getElementById('cat-list').innerHTML=p.categories.map((c,i)=>`<div class="row"><span>${escapeHtml(c)}</span><button class="mini-btn del" onclick="removeCategory(${i})">Sil</button></div>`).join(''); }
-    function addCategory() { const p=getActivePeriod(); const v=document.getElementById('new-cat-input').value.trim(); if(!v)return; p.categories.push(v); document.getElementById('new-cat-input').value=''; persist(); renderCategories(); render(); }
-    function removeCategory(i) { const p=getActivePeriod(); p.categories.splice(i,1); persist(); renderCategories(); render(); }
-
-    function renderManageAccounts() { const p=getActivePeriod(), gOpts=normalizeAccountGroups(p.accountGroups,p.accounts).map(g=>`<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join(''); document.getElementById('new-acc-group').innerHTML=gOpts; document.getElementById('acc-manage-count').textContent=`${p.accounts.length}`; document.getElementById('acc-manage-list').innerHTML=p.accounts.map(a=>`<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">${escapeHtml(a.group)} • ${a.currency||'TRY'}</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditAccModal('${a.id}')">Düzenle</button><button class="mini-btn del" onclick="removeAccount('${a.id}')">Kaldır</button></div></div>`).join(''); }
-    function addAccount() { const p=getActivePeriod(), n=document.getElementById('new-acc-name').value.trim(); if(!n)return; const initVal=parseFloat(document.getElementById('new-acc-init').value)||0; p.accounts.push({id:uid('acc'),group:document.getElementById('new-acc-group').value,name:n,initialBalance:initVal,currency:document.getElementById('new-acc-curr').value||'TRY',fxRate:parseFloat(document.getElementById('new-acc-fx').value)||1}); document.getElementById('new-acc-name').value=''; document.getElementById('new-acc-init').value=''; persist(); renderManageAccounts(); render(); }
-    function openEditAccModal(id) { const p=getActivePeriod(), a=getAcc(p,id); editingAccId=id; document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').innerHTML=normalizeAccountGroups(p.accountGroups,p.accounts).map(g=>`<option value="${escapeHtml(g)}" ${g===a.group?'selected':''}>${escapeHtml(g)}</option>`).join(''); document.getElementById('edit-acc-modal').classList.add('open'); pushNavTrap({ modal: 'acc' }); }
-    function closeEditAccModal() { document.getElementById('edit-acc-modal').classList.remove('open'); }
-    function saveEditAccount() { const p=getActivePeriod(), a=getAcc(p,editingAccId); if(a){a.name=document.getElementById('edit-acc-name-input').value.trim()||a.name; a.group=document.getElementById('edit-acc-group-input').value; persist();} closeEditAccModal(); renderManageAccounts(); render(); }
-    function removeAccount(id) { const p=getActivePeriod(); p.accounts=p.accounts.filter(a=>a.id!==id); persist(); renderManageAccounts(); render(); }
-
-    function renderManageGroups() { const p=getActivePeriod(), groups=normalizeAccountGroups(p.accountGroups,p.accounts); p.accountGroups=groups; document.getElementById('grp-manage-count').textContent=`${groups.length}`; document.getElementById('grp-manage-list').innerHTML=groups.map(g=>`<div class="row"><span>${escapeHtml(g)}</span><div class="row-actions"><button class="mini-btn" onclick="openEditGroupModal('${encodeURIComponent(g)}')">Düzenle</button><button class="mini-btn del" onclick="removeAccountGroup('${encodeURIComponent(g)}')">Sil</button></div></div>`).join(''); document.getElementById('grp-move-count').textContent=`${p.accounts.length}`; document.getElementById('grp-accounts-move-list').innerHTML=p.accounts.map(a=>`<div class="row"><span>${escapeHtml(a.name)}</span><select class="inline-grp-select" onchange="getAcc(getActivePeriod(),'${a.id}').group=this.value;persist();render();">${groups.map(g=>`<option value="${escapeHtml(g)}" ${g===a.group?'selected':''}>${escapeHtml(g)}</option>`).join('')}</select></div>`).join(''); }
-    function addAccountGroup() { const p=getActivePeriod(), n=document.getElementById('new-grp-name').value.trim().toLocaleUpperCase('tr-TR'); if(!n)return; if(!p.accountGroups.includes(n))p.accountGroups.push(n); document.getElementById('new-grp-name').value=''; persist(); renderManageGroups(); render(); }
-    function openEditGroupModal(enc) { editingGrpName=decodeURIComponent(enc); document.getElementById('edit-grp-name-input').value=editingGrpName; document.getElementById('edit-grp-modal').classList.add('open'); pushNavTrap({ modal: 'grp' }); }
-    function closeEditGrpModal() { document.getElementById('edit-grp-modal').classList.remove('open'); }
-    function saveEditGroup() { const p=getActivePeriod(), nn=document.getElementById('edit-grp-name-input').value.trim().toLocaleUpperCase('tr-TR'); if(nn){p.accountGroups=p.accountGroups.map(g=>g===editingGrpName?nn:g); p.accounts.forEach(a=>{if(a.group===editingGrpName)a.group=nn;}); persist();} closeEditGrpModal(); renderManageGroups(); render(); }
-    function removeAccountGroup(enc) { const p=getActivePeriod(), g=decodeURIComponent(enc); if(p.accountGroups.length<=1)return; const fb=p.accountGroups.find(x=>x!==g); p.accounts.forEach(a=>{if(a.group===g)a.group=fb;}); p.accountGroups=p.accountGroups.filter(x=>x!==g); persist(); renderManageGroups(); render(); }
-
-    function exportJSON() { const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='aylik-butcemiz-donemler.json'; a.click(); }
-    function triggerImportJSON() { document.getElementById('import-json-input').click(); }
-    function handleImportJSON(ev) { const f=ev.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ const parsed=JSON.parse(String(r.result||'')); if(!validateBackupSchema(parsed))return alert('Geçersiz yedek şeması.'); if(!confirm('Mevcut verilerin üzerine yüklensin mi?'))return; state=normalizeState(parsed); persist(); render(); }catch{ alert('JSON okunamadı.'); } }; r.readAsText(f,'utf-8'); ev.target.value=''; }
-    function exportCSV() { const p=getActivePeriod(), rows=[['Donem','Tarih','Tur','Kaynak','Hedef','Kategori','Tutar','Etiket','Aciklama']]; p.txs.forEach(t=>rows.push([p.name,formatDateTR(t.isoDate||t.date),t.type,getAccName(t.fromId),t.type==='TRF'?getAccName(t.toId):'',t.category,t.amount,(t.tags||[]).join('|'),t.note||''])); const csv='\ufeff'+rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); a.download='aylik-butcemiz.csv'; a.click(); }
-    function resetDemo() { const p=getActivePeriod(); if(!confirm(`"${p.name}" sıfırlansın mı?`))return; p.txs=[]; p.accountOrders={}; p.txOrders={}; persist(); render(); }
-
-    function setSyncUI(st,txt){ const d=document.getElementById('sync-dot'); if(d)d.className='sync-dot '+st; const s=document.getElementById('sync-status-text'); if(s)s.textContent=txt; const ok=Boolean(cloudSession?.access_token); const a=document.getElementById('btn-auth-settings'); if(a)a.style.display=ok?'none':'flex'; const l=document.getElementById('btn-logout-settings'); if(l)l.style.display=ok?'flex':'none'; const c=document.getElementById('cloud-account-info'); if(c)c.textContent=ok?`Bağlı: ${cloudSession.user?.email||''}`:'Yerel mod'; }
-    function openAuthModal(){ document.getElementById('auth-modal').classList.add('open'); }
-    function closeAuthModal(){ document.getElementById('auth-modal').classList.remove('open'); }
-    function continueOffline(){ stopCloudRealtime(); localStorage.setItem(OFFLINE_OPT_KEY,'1'); cloudSession=null; localStorage.removeItem(CLOUD_SESSION_KEY); state=makeDefaultState(); render(); closeAuthModal(); setSyncUI('offline','Yerel mod'); }
-    const getCloudHeaders = () => ({'Content-Type':'application/json','apikey':cloudCfg.key,'Authorization':`Bearer ${cloudSession.access_token}`});
-
-    async function refreshCloudSessionIfNeeded(force=false) {
-      if (!cloudSession?.refresh_token) return false;
-      const expSec = Number(cloudSession.expires_at || 0);
-      const nowSec = Math.floor(Date.now() / 1000);
-      if (!force && expSec && (expSec - nowSec) > 120) return true;
-      try {
-        const r = await fetch(`${cloudCfg.url}/auth/v1/token?grant_type=refresh_token`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'apikey': cloudCfg.key },
-          body: JSON.stringify({ refresh_token: cloudSession.refresh_token })
-        });
-        if (!r.ok) return false;
-        const d = await r.json();
-        if (!d.access_token) return false;
-        cloudSession = { ...cloudSession, ...d };
-        localStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify(cloudSession));
-        return true;
-      } catch { return false; }
-    }
-
-    async function cloudAuth(ep){ const email=document.getElementById('sb-email').value.trim(), password=document.getElementById('sb-password').value; const r=await fetch(`${cloudCfg.url}/auth/v1/${ep}`,{method:'POST',headers:{'Content-Type':'application/json','apikey':cloudCfg.key},body:JSON.stringify({email,password})}); const d=await r.json(); if(!r.ok)throw new Error(d.msg||d.message||'Giriş hatası'); return d; }
-    async function cloudSignIn(){ try{ const d=await cloudAuth('token?grant_type=password'); cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); localStorage.removeItem(OFFLINE_OPT_KEY); state=loadState(d); closeAuthModal(); startCloudRealtime(); await pullFromCloud(true); }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
-    async function cloudSignUp(){ try{ const d=await cloudAuth('signup'); if(d.access_token){ cloudSession=d; localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d)); persist(); closeAuthModal(); startCloudRealtime(); render(); } }catch(e){ document.getElementById('auth-msg').textContent=e.message; } }
-    function cloudLogout(){ stopCloudRealtime(); cloudSession=null; localStorage.removeItem(CLOUD_SESSION_KEY); state=makeDefaultState(); render(); setSyncUI('offline','Çıkış yapıldı'); openAuthModal(); }
-
-    function applyRemotePayload(remoteData, remoteUpdatedAt) {
-      const normalized = normalizeState(remoteData);
-      if (remoteUpdatedAt) normalized.updatedAt = remoteUpdatedAt;
-      state = normalized;
-      localStorage.setItem(getStorageKey(cloudSession), JSON.stringify(state));
-      pendingRemoteData = null;
-      render();
-    }
-
-    async function pullFromCloud(pushIfEmpty=false){
-      if(!cloudSession?.access_token||!cloudSession?.user?.id||isSyncingInFlight)return;
-      isSyncingInFlight = true;
-      setSyncUI('syncing','Buluttan çekiliyor...');
-      try{
-        await refreshCloudSessionIfNeeded(false);
-        let r=await fetch(`${cloudCfg.url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data,updated_at`,{headers:getCloudHeaders()});
-        if (r.status === 401 && await refreshCloudSessionIfNeeded(true)) {
-          r=await fetch(`${cloudCfg.url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data,updated_at`,{headers:getCloudHeaders()});
-        }
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const rows=await r.json();
-        if(Array.isArray(rows)&&rows[0]?.data){
-          const remoteTime = Date.parse(rows[0].updated_at || rows[0].data.updatedAt || 0) || 0;
-          const localTime = Date.parse(state.updatedAt || 0) || 0;
-          if (remoteTime > localTime || (rows[0].data.activePeriodId && rows[0].data.activePeriodId !== state.activePeriodId && remoteTime >= localTime)) {
-            if (hasDirtyInputFocus()) {
-              pendingRemoteData = { data: rows[0].data, updatedAt: rows[0].updated_at };
-            } else {
-              applyRemotePayload(rows[0].data, rows[0].updated_at);
-            }
-          }
-        } else if(pushIfEmpty) await pushToCloud();
-        setSyncUI('online',`Canlı Bulut: ${cloudSession.user.email||''}`);
-      }catch(e){ setSyncUI('offline','Bulut hatası: '+e.message); }
-      finally { isSyncingInFlight = false; }
-    }
-
-    async function pushToCloud(){
-      if(!cloudSession?.access_token||!cloudSession?.user?.id)return;
-      setSyncUI('syncing','Anlık yazılıyor...');
-      try{
-        await refreshCloudSessionIfNeeded(false);
-        let r=await fetch(`${cloudCfg.url}/rest/v1/user_budgets?on_conflict=user_id`,{
-          method:'POST',
-          headers:{...getCloudHeaders(),'Prefer':'resolution=merge-duplicates,return=minimal'},
-          body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:state.updatedAt})
-        });
-        if (r.status === 401 && await refreshCloudSessionIfNeeded(true)) {
-          r=await fetch(`${cloudCfg.url}/rest/v1/user_budgets?on_conflict=user_id`,{
-            method:'POST',
-            headers:{...getCloudHeaders(),'Prefer':'resolution=merge-duplicates,return=minimal'},
-            body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:state.updatedAt})
-          });
-        }
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        setSyncUI('online',`Canlı Bulut: ${cloudSession.user.email||''}`);
-      }catch(e){ setSyncUI('offline','Yazma hatası: '+e.message); }
-    }
-
-    function stopCloudRealtime() {
-      if (pollIntervalId) { clearInterval(pollIntervalId); pollIntervalId = null; }
-      if (realtimeSocket) { try { realtimeSocket.close(); } catch {} realtimeSocket = null; }
-    }
-
-    function startCloudRealtime() {
-      stopCloudRealtime();
-      if (!cloudSession?.access_token || !cloudSession?.user?.id) return;
-      const wsBase = cloudCfg.url.replace(/^http/i, 'ws');
-      const wsUrl = `${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(cloudCfg.key)}&vsn=1.0.0`;
-      try {
-        realtimeSocket = new WebSocket(wsUrl);
-        realtimeSocket.onopen = () => {
-          const topic = `realtime:public:user_budgets:user_id=eq.${cloudSession.user.id}`;
-          realtimeSocket.send(JSON.stringify({
-            topic, event: 'phx_join', ref: '1',
-            payload: { config: { postgres_changes: [{ event: '*', schema: 'public', table: 'user_budgets', filter: `user_id=eq.${cloudSession.user.id}` }] }, access_token: cloudSession.access_token }
-          }));
-        };
-        realtimeSocket.onmessage = (ev) => {
-          try {
-            const msg = JSON.parse(ev.data);
-            if (msg?.event === 'postgres_changes' || msg?.payload?.record) {
-              pullFromCloud(false);
-            }
-          } catch {}
-        };
-        realtimeSocket.onclose = () => {
-          if (cloudSession?.access_token) setTimeout(() => { if (cloudSession?.access_token) startCloudRealtime(); }, 5000);
-        };
-      } catch {}
-      pollIntervalId = setInterval(() => {
-        if (document.visibilityState === 'visible' && cloudSession?.access_token) pullFromCloud(false);
-      }, 6000);
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && cloudSession?.access_token) {
-        if (pendingRemoteData && !hasDirtyInputFocus()) {
-          applyRemotePayload(pendingRemoteData.data, pendingRemoteData.updatedAt);
-        } else {
-          pullFromCloud(false);
-        }
-      }
-    });
-    window.addEventListener('focus', () => {
-      if (cloudSession?.access_token) {
-        if (pendingRemoteData && !hasDirtyInputFocus()) {
-          applyRemotePayload(pendingRemoteData.data, pendingRemoteData.updatedAt);
-        } else {
-          pullFromCloud(false);
-        }
-      }
-    });
-
-    const migrateLocalToCloud = () => cloudSession?.access_token ? pushToCloud() : openAuthModal();
-    const syncNow = () => cloudSession?.access_token ? pullFromCloud(false) : openAuthModal();
-
-    const isDesktopLayout = () => window.matchMedia('(min-width: 980px)').matches;
-    function syncDesktopLayoutClass() { document.body.classList.toggle('desktop-ready', isDesktopLayout()); }
-    function desktopSyncForm() {
-      const p=getActivePeriod(); document.getElementById('dock-period-meta').textContent=p.name; document.getElementById('dtx-period-badge').textContent=p.name;
-      const opts=p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
-      const f=document.getElementById('dtx-from'), t=document.getElementById('dtx-to'), c=document.getElementById('dtx-cat');
-      if(!f||!t||!c)return;
-      const prevF=f.value, prevT=t.value, prevC=c.value;
-      f.innerHTML=opts; t.innerHTML=opts; if(prevF)f.value=prevF; if(prevT)t.value=prevT; if(activeAccountId)f.value=activeAccountId;
-      c.innerHTML=p.categories.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join(''); if(prevC)c.value=prevC;
-      const dEl=document.getElementById('dtx-date');
-      if(dEl && !dEl.value)dEl.value=todayISO();
-      ['EXP','INC','TRF'].forEach(x=>document.getElementById('dtab-'+x)?.classList.toggle('active',x===mode));
-      document.getElementById('dlbl-to').style.display=t.style.display=mode==='TRF'?'block':'none';
-    }
-    function desktopSetMode(m){ desktopEditingTxId=null; setMode(m); desktopSyncForm(); }
-    function desktopSaveTx(){
-      const p=getActivePeriod(); const amt=parseFloat(document.getElementById('dtx-amount').value); const isoDate=normalizeISO(document.getElementById('dtx-date').value);
-      if(!amt||!isoDate)return;
-      const tags=(document.getElementById('dtx-tags').value||'').split(',').map(s=>s.trim().replace(/^#/,'')).filter(Boolean);
-      const note=document.getElementById('dtx-note').value.trim();
-      p.txs.push({id:uid('tx'),seq:p.txs.length+1,type:mode,amount:amt,fromId:document.getElementById('dtx-from').value,toId:document.getElementById('dtx-to').value,category:mode==='TRF'?'Transfer':(matchCategoryRule(note)||document.getElementById('dtx-cat').value),note,tags,isoDate,date:formatDateTR(isoDate)});
-      document.getElementById('dtx-amount').value=''; document.getElementById('dtx-note').value=''; document.getElementById('dtx-tags').value='';
-      persist(); render();
-    }
-    function desktopDeleteEditing(){ if(desktopEditingTxId){deleteTx(desktopEditingTxId);desktopEditingTxId=null;} }
-    const desktopSelectAccounts = () => switchView('accounts');
-    const desktopCloseSubView = () => openSettings();
-    const desktopSelectView = v => v==='settings' ? openSettings() : switchView(v);
-    window.addEventListener('resize', syncDesktopLayoutClass);
-
-    syncDesktopLayoutClass();
-    pushNavTrap();
-    render();
-    if (cloudSession?.access_token) { startCloudRealtime(); pullFromCloud(false); }
-    else { setSyncUI('offline','Oturum bekleniyor'); if (localStorage.getItem(OFFLINE_OPT_KEY) !== '1') openAuthModal(); }
-  </script>
-</body>
-</html>
+      NavGuard.openModal('modal', () => {
