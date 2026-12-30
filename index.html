@@ -145,6 +145,9 @@
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: flex-end; z-index: 50; }
     .modal-backdrop.open { display: flex; }
     .modal { width: 100%; background: var(--panel); border-radius: 20px 20px 0 0; padding: 16px; max-height: 90vh; overflow: auto; }
+    .modal-sticky-footer { position: sticky; bottom: -16px; background: var(--panel); border-top: 1px solid var(--border); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); margin: 10px -16px -16px; padding-left: 16px; padding-right: 16px; z-index: 5; }
+    .modal-sticky-footer .action { margin-bottom: 6px; }
+    .modal-sticky-footer .action:last-child { margin-bottom: 0; }
     .modal-title { font-weight: 700; margin-bottom: 10px; font-size: 15px; }
     .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .tab { padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-weight: 600; cursor: pointer; }
@@ -427,8 +430,8 @@
             <label class="fld" for="dtx-from">Hesap</label><select id="dtx-from"></select>
             <label class="fld" for="dtx-to" id="dlbl-to" style="display:none;">Hedef hesap</label><select id="dtx-to" style="display:none;"></select>
             <label class="fld" for="dtx-note">Açıklama</label><input id="dtx-note" type="text" placeholder="Açıklama" />
-            <label class="fld" for="dtx-tags">Etiketler</label><input id="dtx-tags" type="text" placeholder="tatil, aidat" />
-            <label class="fld" for="dtx-amount">Miktar (₺)</label><input id="dtx-amount" type="number" step="0.01" placeholder="0,00" autocomplete="off" />
+            <label class="fld" for="dtx-tags">Etiketler</label><input id="dtx-tags" type="text" placeholder="tatil, aidat" enterkeyhint="go" onkeydown="if(event.key==='Enter'){event.preventDefault();desktopSaveTx();}" />
+            <label class="fld" for="dtx-amount">Miktar (₺)</label><input id="dtx-amount" type="number" step="0.01" placeholder="0,00" autocomplete="off" enterkeyhint="go" onkeydown="if(event.key==='Enter'){event.preventDefault();desktopSaveTx();}" />
           </div>
           <div class="desktop-tx-footer">
             <button type="button" class="action danger" id="dtx-del-btn" style="display:none;" onclick="desktopDeleteEditing()">Sil</button>
@@ -555,24 +558,24 @@
 
   <!-- İşlem Modalı -->
   <div class="modal-backdrop" id="modal" onclick="if(event.target===this)closeModal()">
-    <div class="modal">
+    <form class="modal" onsubmit="event.preventDefault();saveTx();">
       <div class="modal-title" id="modal-title">Yeni İşlem</div>
       <div class="tabs">
-        <button class="tab exp active" id="tab-EXP" onclick="setMode('EXP')">GİDER</button>
-        <button class="tab inc" id="tab-INC" onclick="setMode('INC')">GELİR</button>
-        <button class="tab trf" id="tab-TRF" onclick="setMode('TRF')">TRANSFER</button>
+        <button type="button" class="tab exp active" id="tab-EXP" onclick="setMode('EXP')">GİDER</button>
+        <button type="button" class="tab inc" id="tab-INC" onclick="setMode('INC')">GELİR</button>
+        <button type="button" class="tab trf" id="tab-TRF" onclick="setMode('TRF')">TRANSFER</button>
       </div>
       <label class="fld">Tarih</label>
       <div class="date-input-wrap"><input id="tx-date" type="date" onclick="openPickerSafe(this)" /></div>
       <label class="fld">Tutar (₺)</label>
-      <input id="tx-amount" type="number" step="0.01" placeholder="Örn: 1250" autocomplete="off" />
+      <input id="tx-amount" type="number" step="0.01" placeholder="Örn: 1250" autocomplete="off" enterkeyhint="next" />
       <div id="wrap-from"><label class="fld">Hesap</label><select id="tx-from"></select></div>
       <div id="wrap-to" style="display:none;"><label class="fld">Aktarılan Hesap</label><select id="tx-to"></select></div>
       <div id="wrap-cat"><label class="fld">Kategori</label><select id="tx-cat"></select></div>
       <label class="fld">Açıklama</label>
-      <input id="tx-note" type="text" oninput="applyCategoryRuleSuggestion()" onkeydown="if(event.key==='Enter'){event.preventDefault();saveTx();}" />
+      <input id="tx-note" type="text" oninput="applyCategoryRuleSuggestion()" enterkeyhint="next" />
       <label class="fld">Etiketler (virgülle ayır)</label>
-      <input id="tx-tags" type="text" placeholder="Örn: tatil, market" />
+      <input id="tx-tags" type="text" placeholder="Örn: tatil, market" enterkeyhint="go" />
       <div class="split-box" id="split-box">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <span class="sub" style="font-weight:700;color:var(--text);">İşlem Bölme (Split — Opsiyonel)</span>
@@ -580,9 +583,11 @@
         </div>
         <div id="split-rows"></div>
       </div>
-      <button class="action save" onclick="saveTx()">KAYDET</button>
-      <button class="action danger" id="btn-modal-del" style="display:none;" onclick="deleteCurrentEditing()">BU İŞLEMİ SİL</button>
-    </div>
+      <div class="modal-sticky-footer">
+        <button type="submit" class="action save">KAYDET</button>
+        <button type="button" class="action danger" id="btn-modal-del" style="display:none;" onclick="deleteCurrentEditing()">BU İŞLEMİ SİL</button>
+      </div>
+    </form>
   </div>
 
   <div class="modal-backdrop" id="init-modal" onclick="if(event.target===this)closeInitModal()">
