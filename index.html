@@ -111,8 +111,9 @@
     .row.clickable:active { background: rgba(255,255,255,0.05); }
     .row-main { flex: 1; min-width: 0; }
     .row-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .row-right { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-shrink: 0; }
+    .row-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; text-align: right; }
     .amt { font-weight: 600; font-size: 15px; white-space: nowrap; }
+    .bal-after { font-size: 11.5px; color: #9fc4ce; font-weight: 600; white-space: nowrap; }
     .rpt-bar-wrap { height: 7px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin-top: 7px; }
     .rpt-bar-fill { height: 100%; background: var(--red); border-radius: 999px; transition: width 0.2s ease; }
     .rpt-bar-fill.inc { background: var(--green); }
@@ -828,6 +829,60 @@
       }
       return bal;
     }
+
+    /**
+     * Dönem içindeki tüm işlemlerin kronolojik akışına göre her hesap için
+     * "işlem girildikten sonraki bakiye" (txId -> { fromAfter, toAfter, balanceAfter }) haritasını üretir.
+     */
+    function computeRunningBalancesByTx(period) {
+      const balances = new Map();
+      const hasOpenByAcc = new Map();
+      period.accounts.forEach(a => {
+        const hasOpen = period.txs.some(t => t.isOpeningBalance && t.fromId === a.id);
+        hasOpenByAcc.set(a.id, hasOpen);
+        balances.set(a.id, hasOpen ? 0 : Number(a.initialBalance || 0));
+      });
+
+      const chrono = period.txs.slice().sort((a, b) => {
+        const da = getTxSortDate(a);
+        const db = getTxSortDate(b);
+        if (da !== db) return da.localeCompare(db);
+        const sa = Number(a.seq || 0);
+        const sb = Number(b.seq || 0);
+        if (sa !== sb) return sa - sb;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
+
+      const map = new Map();
+      for (const t of chrono) {
+        const amt = Number(t.amount || 0);
+        const fromId = t.fromId;
+        const toId = t.toId;
+
+        if (!balances.has(fromId)) balances.set(fromId, 0);
+        if (t.type === 'TRF' && toId && !balances.has(toId)) balances.set(toId, 0);
+
+        let fromAfter = balances.get(fromId);
+        let toAfter = toId ? balances.get(toId) : 0;
+
+        if (t.type === 'INC') {
+          fromAfter += amt;
+          balances.set(fromId, fromAfter);
+        } else if (t.type === 'EXP') {
+          fromAfter -= amt;
+          balances.set(fromId, fromAfter);
+        } else if (t.type === 'TRF' && fromId !== toId) {
+          fromAfter -= amt;
+          toAfter += amt;
+          balances.set(fromId, fromAfter);
+          balances.set(toId, toAfter);
+        }
+
+        map.set(t.id, { fromAfter, toAfter });
+      }
+      return map;
+    }
+
     const getTxSortDate = t => t.isoDate || normalizeISO(t.date) || '';
     function isAccountTx(t, accId) {
       if (!t || !accId) return false;
@@ -879,7 +934,7 @@
       if (currentView !== 'accounts') { goBack(); pushNavTrap(); }
     });
 
-    function buildTxRowHtml(t, focusAcc = null, listMeta = null) {
+    function buildTxRowHtml(t, focusAcc = null, listMeta = null, runningMap = null) {
       let color='var(--accent)', prefix='⇄', sub = `${getAccName(t.fromId)} → ${getAccName(t.toId)}`;
       if (t.type==='INC') { color='var(--green)'; prefix='+'; sub=getAccName(t.fromId); }
       else if (t.type==='EXP') { color='var(--red)'; prefix='-'; sub=getAccName(t.fromId); }
@@ -890,11 +945,29 @@
       const splitBadge = (t.splits && t.splits.length > 1) ? `<span class="tag-pill">${t.splits.length} parça</span>` : '';
       const futureBadge = future ? '<span class="future-tag">İLERİ TARİH</span>' : '';
       const orderButtonsHtml = listMeta ? `<span class="order-btns"><button type="button" class="ord-btn" title="Yukarı taşı" ${listMeta.isFirst?'disabled':''} onclick="moveTxInList('${listMeta.scopeKey}','${t.id}',-1)">▲</button><button type="button" class="ord-btn" title="Aşağı taşı" ${listMeta.isLast?'disabled':''} onclick="moveTxInList('${listMeta.scopeKey}','${t.id}',1)">▼</button></span>` : '';
-      return `<div class="row ${future ? (t.type==='EXP'?'future-tx future-exp':'future-tx') : ''}"><div class="row-main"><div>${escapeHtml(t.category)}${t.note?' • '+escapeHtml(t.note):''}${splitBadge}${tagsHtml}${futureBadge}</div><div class="row-sub">${escapeHtml(sub)} • ${formatDateTR(rawDate)}</div><div class="tx-actions"><button class="mini-btn" onclick="editTx('${t.id}')">Düzenle</button><button class="mini-btn del" onclick="deleteTx('${t.id}')">Sil</button>${orderButtonsHtml}</div></div><div class="row-right"><div class="amt" style="color:${color}">${prefix} ${fmt(t.amount)}</div></div></div>`;
+
+      const rm = runningMap?.get(t.id);
+      let balAfterHtml = '';
+      if (rm) {
+        const p = getActivePeriod();
+        if (focusAcc) {
+          const acc = getAcc(p, focusAcc);
+          const cur = acc?.currency && acc.currency !== 'TRY' ? ` ${acc.currency}` : '';
+          const val = (t.type === 'TRF' && t.toId === focusAcc) ? rm.toAfter : rm.fromAfter;
+          balAfterHtml = `<div class="bal-after">Bakiye: ${fmt(val).replace(' ₺', cur)}</div>`;
+        } else if (t.type === 'TRF' && t.fromId !== t.toId) {
+          balAfterHtml = `<div class="bal-after">Kaynak: ${fmt(rm.fromAfter)} • Hedef: ${fmt(rm.toAfter)}</div>`;
+        } else {
+          balAfterHtml = `<div class="bal-after">Bakiye: ${fmt(rm.fromAfter)}</div>`;
+        }
+      }
+
+      return `<div class="row ${future ? (t.type==='EXP'?'future-tx future-exp':'future-tx') : ''}"><div class="row-main"><div>${escapeHtml(t.category)}${t.note?' • '+escapeHtml(t.note):''}${splitBadge}${tagsHtml}${futureBadge}</div><div class="row-sub">${escapeHtml(sub)} • ${formatDateTR(rawDate)}</div><div class="tx-actions"><button class="mini-btn" onclick="editTx('${t.id}')">Düzenle</button><button class="mini-btn del" onclick="deleteTx('${t.id}')">Sil</button>${orderButtonsHtml}</div></div><div class="row-right"><div class="amt" style="color:${color}">${prefix} ${fmt(t.amount)}</div>${balAfterHtml}</div></div>`;
     }
 
     function render() {
       const p = getActivePeriod();
+      const runningMap = computeRunningBalancesByTx(p);
       const groups = normalizeAccountGroups(p.accountGroups, p.accounts);
       document.getElementById('period-card-label').textContent = `${p.name} • AÇIK`;
       document.getElementById('hdr-sub').textContent = cloudSession?.user?.email ? `${cloudSession.user.email} • ${p.name}` : `Misafir • ${p.name}`;
@@ -942,7 +1015,8 @@
         return true;
       });
       document.getElementById('all-tx-count').textContent = `${filtered.length} kayıt`;
-      document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map((t, idx) => buildTxRowHtml(t, null, { scopeKey: 'all', isFirst: idx === 0, isLast: idx === filtered.length - 1 })).join('') : '<div class="row"><div class="row-sub">Kayıt yok.</div></div>';
+      const focusFilterAcc = filters.accountId !== 'ALL' ? filters.accountId : null;
+      document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map((t, idx) => buildTxRowHtml(t, focusFilterAcc, { scopeKey: 'all', isFirst: idx === 0, isLast: idx === filtered.length - 1 }, runningMap)).join('') : '<div class="row"><div class="row-sub">Kayıt yok.</div></div>';
 
       document.getElementById('set-per-sub').textContent = `${state.periods.length} dönem`;
       document.getElementById('set-cat-sub').textContent = `${p.categories.length} kategori`;
@@ -1076,6 +1150,7 @@
     function openAccountDetail(id) { activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); if(isDesktopLayout())document.body.classList.add('desktop-account-detail'); pushNavTrap(); }
     function renderAccountDetail(id) {
       const p=getActivePeriod(), a=getAcc(p,id); if(!a)return;
+      const runningMap = computeRunningBalancesByTx(p);
       const rel=sortTxsDesc(p.txs.filter(t=>isAccountTx(t,id)), id);
       const inc=rel.filter(t=>!t.isOpeningBalance&&((t.type==='INC'&&t.fromId===id)||(t.type==='TRF'&&t.toId===id))).reduce((s,t)=>s+Number(t.amount||0),0);
       const exp=rel.filter(t=>!t.isOpeningBalance&&((t.type==='EXP'&&t.fromId===id)||(t.type==='TRF'&&t.fromId===id))).reduce((s,t)=>s+Number(t.amount||0),0);
@@ -1085,7 +1160,7 @@
       const cardEl=document.getElementById('acc-det-card-summary');
       if(isCreditCardAccount(a)){const pay=rel.filter(t=>t.type==='TRF'&&t.toId===id).reduce((s,t)=>s+Number(t.amount||0),0); cardEl.style.display='block'; cardEl.textContent=`Ekstre Özeti • Harcama: ${fmt(exp)} • Kart Ödemesi: ${fmt(pay)} • Net Borç: ${fmt(Math.max(0,exp-pay))}`;} else cardEl.style.display='none';
       document.getElementById('acc-det-count').textContent=`${rel.length} kayıt`;
-      document.getElementById('acc-det-txs').innerHTML=rel.map((t, idx)=>buildTxRowHtml(t,id, { scopeKey: id, isFirst: idx === 0, isLast: idx === rel.length - 1 })).join('') || '<div class="row"><div class="row-sub">Hareket yok.</div></div>';
+      document.getElementById('acc-det-txs').innerHTML=rel.map((t, idx)=>buildTxRowHtml(t,id, { scopeKey: id, isFirst: idx === 0, isLast: idx === rel.length - 1 }, runningMap)).join('') || '<div class="row"><div class="row-sub">Hareket yok.</div></div>';
     }
 
     function setActiveDockNav(key) {
