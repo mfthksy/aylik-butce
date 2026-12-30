@@ -254,9 +254,22 @@
       body.desktop-ready.desktop-settings-detail .desktop-tx-card,
       body.desktop-ready.desktop-settings-detail #desktop-report-right { display: none !important; }
     }
+  .startup-loading { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(8,35,45,.97); color: var(--text); text-align: center; }
+  .startup-loading.active { display: flex; }
+  .startup-loading-card { width: min(100%, 340px); padding: 26px 22px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); box-shadow: 0 18px 60px rgba(0,0,0,.28); }
+  .startup-loading-spinner { width: 34px; height: 34px; margin: 0 auto 14px; border: 3px solid rgba(255,255,255,.16); border-top-color: var(--accent); border-radius: 50%; animation: startup-spin .8s linear infinite; }
+  @keyframes startup-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .startup-loading-spinner { animation: none; } }
   </style>
 </head>
 <body>
+  <div id="startup-loading" class="startup-loading" role="status" aria-live="polite" aria-label="Bulut verileri yükleniyor">
+    <div class="startup-loading-card">
+      <div class="startup-loading-spinner" aria-hidden="true"></div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:6px;">Verileriniz yükleniyor</div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.5;">Bulut hesabınızdaki güncel kayıtlar getiriliyor. Lütfen bekleyin.</div>
+    </div>
+  </div>
   <header>
     <div class="hdr-left">
       <button id="btn-back" class="back-btn" style="display:none;" onclick="goBack()">← Geri</button>
@@ -883,6 +896,10 @@
       email: savedCfg.email || ''
     };
     let cloudSession = JSON.parse(localStorage.getItem(CLOUD_SESSION_KEY) || 'null');
+    function setStartupLoading(show) {
+      const el = document.getElementById('startup-loading');
+      if (el) el.classList.toggle('active', !!show);
+    }
 
     function getStorageKeyForSession(sess = cloudSession) {
       const uidPart = sess?.user?.id ? `user_${sess.user.id}` : 'offline';
@@ -920,6 +937,9 @@
     let carryDraftMap = {};
     let filters = { dateFrom: '', dateTo: '', category: 'ALL', accountId: 'ALL', flow: 'ALL', search: '' };
     let cloudSyncTimer = null;
+    let cloudPushInFlight = false;
+    let lastCloudUpdatedAt = '';
+    let localChangeVersion = 0;
     let historyReady = false;
 
     function getActivePeriod() {
@@ -994,10 +1014,14 @@
     const escapeHtml = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
     function persist() {
+      localChangeVersion++;
       localStorage.setItem(getStorageKeyForSession(cloudSession), JSON.stringify(state));
       if (!cloudSession?.access_token || !cloudSession?.user?.id) return;
       clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(pushToCloud, 450);
+      cloudSyncTimer = setTimeout(() => {
+        cloudSyncTimer = null;
+        pushToCloud();
+      }, 450);
     }
     function getAccName(id) { const p = getActivePeriod(); return (p.accounts.find(x => x.id === id) || {}).name || '(Silinmiş Hesap)'; }
 
@@ -1691,9 +1715,10 @@
         localStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(d));
         localStorage.removeItem(OFFLINE_OPT_KEY);
         resetRuntimeStateForNewSession(d);
+        setStartupLoading(true);
         render();
         closeAuthModal();
-        await pullFromCloud(true);
+        await pullFromCloud(true,false,true);
       }catch(e){ document.getElementById('auth-msg').textContent=e.message; }
     }
     async function cloudSignUp(){
@@ -1727,44 +1752,68 @@
       setSyncUI('offline','Yerel mod (Çıkış yapıldı)');
       openAuthModal();
     }
-    async function pullFromCloud(pushIfEmpty=false, retried=false){
+    async function pullFromCloud(pushIfEmpty=false, retried=false, showLoading=false, background=false){
       const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
       const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
-      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id) return setSyncUI('offline','Yerel mod (Çevrimdışı)');
-      setSyncUI('syncing','Buluttan çekiliyor...');
+      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id){
+        if(showLoading) setStartupLoading(false);
+        return setSyncUI('offline','Yerel mod (Çevrimdışı)');
+      }
+      if(showLoading) setStartupLoading(true);
+      setSyncUI('syncing','Bulut verileri yükleniyor...');
       try{
-        const r=await fetch(`${url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data`,{headers:getCloudHeaders()});
-        if(r.status===401&&!retried&&await refreshCloudSession()) return pullFromCloud(pushIfEmpty,true);
+        const r=await fetch(`${url}/rest/v1/user_budgets?user_id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data,updated_at`,{headers:getCloudHeaders()});
+        if(r.status===401&&!retried&&await refreshCloudSession()) return await pullFromCloud(pushIfEmpty,true,showLoading,background);
         const rows=await r.json();
         if(!r.ok) throw new Error(rows?.message||rows?.hint||`HTTP ${r.status}`);
         if(Array.isArray(rows)&&rows[0]?.data){
+          const remoteUpdatedAt = rows[0].updated_at || '';
+          if(background && localChangeVersion !== pullStartedAtVersion) return;
+          if(background && remoteUpdatedAt && lastCloudUpdatedAt && remoteUpdatedAt <= lastCloudUpdatedAt) return;
+          lastCloudUpdatedAt = remoteUpdatedAt || lastCloudUpdatedAt;
           state=normalizeState(rows[0].data);
           localStorage.setItem(getStorageKeyForSession(cloudSession),JSON.stringify(state));
           render();
         } else {
-          state = makeDefaultState();
+          // Arka plan kontrolünde bulut satırı yoksa yerel duruma dokunma.
+          if(background) return;
+          // Bulutta henüz satır yoksa cihazdaki mevcut veriyi koru; varsayılanlarla ezme.
+          state=normalizeState(state);
           localStorage.setItem(getStorageKeyForSession(cloudSession),JSON.stringify(state));
           render();
           if(pushIfEmpty) await pushToCloud();
         }
         setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`);
-      }catch(e){ setSyncUI('offline',`Bulut hatası: ${e.message||'Erişilemedi'}`); }
+      }catch(e){
+        // Ağ hatasında yerel önbelleği göstermeye devam et; veriyi sıfırlama.
+        setSyncUI('offline',`Buluta ulaşılamadı; kayıtlı cihaz verileri gösteriliyor. (${e.message||'Bağlantı hatası'})`);
+      }finally{
+        if(showLoading) setStartupLoading(false);
+      }
     }
     async function pushToCloud(retried=false){
       const url=(cloudCfg.url||DEFAULT_CLOUD_CFG.url||'').trim().replace(/\/+$/,'');
       const key=(cloudCfg.key||DEFAULT_CLOUD_CFG.key||'').trim();
-      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id) return;
+      if(!url||!key||!cloudSession?.access_token||!cloudSession?.user?.id || cloudPushInFlight) return;
+      cloudPushInFlight = true;
+      const pushedAt = new Date().toISOString();
       setSyncUI('syncing','Buluta yazılıyor...');
       try{
         const r=await fetch(`${url}/rest/v1/user_budgets?on_conflict=user_id`,{
           method:'POST',
           headers:{...getCloudHeaders(),'Prefer':'resolution=merge-duplicates,return=minimal'},
-          body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:new Date().toISOString()})
+          body:JSON.stringify({user_id:cloudSession.user.id,data:state,updated_at:pushedAt})
         });
         if(r.status===401&&!retried&&await refreshCloudSession()) return pushToCloud(true);
         if(!r.ok){ const err=await r.json().catch(()=>({})); throw new Error(err?.message||`HTTP ${r.status}`); }
+        lastCloudUpdatedAt = pushedAt;
         setSyncUI('online',`Bulut: ${cloudSession.user.email||'Bağlı'}`);
       }catch(e){ setSyncUI('offline',`Senkron hatası: ${e.message||'Yazılamadı'}`); }
+      finally { cloudPushInFlight = false; }
+    }
+    async function pollCloudChanges(){
+      if(!cloudSession?.access_token || cloudSyncTimer !== null || cloudPushInFlight) return;
+      await pullFromCloud(false,false,false,true);
     }
     async function migrateLocalToCloud(){ if(!cloudSession?.access_token) return openAuthModal(); await pushToCloud(); alert('Yerel veriler buluta aktarıldı.'); }
     async function syncNow(){ if(!cloudSession?.access_token) return openAuthModal(); await pullFromCloud(false); }
@@ -1861,11 +1910,13 @@
       if (v === 'settings') openSettings(); else switchView(v);
     }
     window.addEventListener('resize', () => { syncDesktopLayoutClass(); if (isDesktopLayout()) desktopSyncForm(); });
+    window.addEventListener('focus', pollCloudChanges);
+    setInterval(pollCloudChanges, 10000);
 
     syncDesktopLayoutClass();
     render();
     if(cloudSession?.access_token){
-      pullFromCloud(false);
+      pullFromCloud(false,false,true);
     } else {
       setSyncUI('offline','Oturum bekleniyor');
       if(localStorage.getItem(OFFLINE_OPT_KEY) !== '1'){
