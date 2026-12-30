@@ -807,7 +807,7 @@
     let comparePeriodIds = [], editingTxId = null, editingInitAccId = null, editingAccId = null, editingGrpName = null, editingPeriodId = null;
     let carryDraftMap = {}, importPreviewRows = [], splitDraftRows = [];
     let filters = { dateFrom:'', dateTo:'', category:'ALL', accountId:'ALL', flow:'ALL', search:'', tag:'' };
-    let cloudSyncTimer = null, historyReady = false, desktopEditingTxId = null;
+    let cloudSyncTimer = null, historyReady = false, desktopEditingTxId = null, modalNavTrapActive = false;
     let realtimeSocket = null, pollIntervalId = null, isSyncingInFlight = false, pendingRemoteData = null;
 
     const getActivePeriod = () => { state = normalizeState(state); return state.periods.find(p => p.id === state.activePeriodId) || state.periods[0]; };
@@ -948,22 +948,44 @@
         .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
     }
 
-    function pushNavTrap() {
+    function pushNavTrap(extra = {}) {
       try {
-        history.pushState({ appGuard: true, view: currentView }, '', location.href);
+        history.pushState({ appGuard: true, view: currentView, ...extra }, '', location.href);
         historyReady = true;
       } catch {}
     }
 
+    function getOpenModalEl() {
+      return document.querySelector('.modal-backdrop.open');
+    }
+
     window.addEventListener('popstate', () => {
-      const openModalEl = document.querySelector('.modal-backdrop.open');
+      const openModalEl = getOpenModalEl();
       if (openModalEl) {
-        openModalEl.classList.remove('open');
-        pushNavTrap();
+        if (openModalEl.id === 'modal') {
+          modalNavTrapActive = false;
+          openModalEl.classList.remove('open');
+          editingTxId = null;
+        } else if (openModalEl.id === 'init-modal') {
+          openModalEl.classList.remove('open');
+        } else if (openModalEl.id === 'edit-acc-modal') {
+          openModalEl.classList.remove('open');
+        } else if (openModalEl.id === 'edit-grp-modal') {
+          openModalEl.classList.remove('open');
+        } else if (openModalEl.id === 'edit-period-modal') {
+          openModalEl.classList.remove('open');
+        } else {
+          openModalEl.classList.remove('open');
+        }
+        if (currentView !== 'accounts') {
+          pushNavTrap();
+        }
         return;
       }
       if (currentView !== 'accounts') {
         goBack();
+        pushNavTrap();
+      } else {
         pushNavTrap();
       }
     });
@@ -1181,7 +1203,7 @@
       document.getElementById('report-list').innerHTML=html; const dEl=document.getElementById('report-list-desktop'); if(dEl)dEl.innerHTML=html;
     }
 
-    function openAccountDetail(id) { activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); if(isDesktopLayout())document.body.classList.add('desktop-account-detail'); pushNavTrap(); }
+    function openAccountDetail(id) { activeAccountId=id; currentView='account-detail'; hideAllViews(); document.getElementById('view-account-detail').style.display='block'; document.getElementById('btn-back').style.display='inline-block'; renderAccountDetail(id); if(isDesktopLayout())document.body.classList.add('desktop-account-detail'); pushNavTrap({ sub: 'account-detail' }); }
     function renderAccountDetail(id) {
       const p=getActivePeriod(), a=getAcc(p,id); if(!a)return;
       const runningMap = computeRunningBalancesByTx(p, id);
@@ -1208,7 +1230,7 @@
       if (v === 'accounts') activeAccountId = null;
       hideAllViews();
       document.getElementById('view-' + v).style.display = 'block';
-      document.getElementById('btn-back').style.display = 'none';
+      document.getElementById('btn-back').style.display = v === 'accounts' ? 'none' : 'inline-block';
       ['accounts', 'tx', 'report'].forEach(k => document.getElementById('nav-' + k)?.classList.toggle('active', k === v));
       if (isDesktopLayout()) {
         document.body.classList.remove('desktop-tx-mode', 'desktop-report-mode', 'desktop-settings-menu', 'desktop-settings-detail', 'desktop-account-detail', 'desktop-subview');
@@ -1217,6 +1239,7 @@
         setActiveDockNav(v);
       }
       render();
+      if (v !== 'accounts') pushNavTrap();
     }
 
     function openSettings() {
@@ -1233,13 +1256,48 @@
       render();
     }
 
-    function openSettingsSub(sub) { currentView='settings-'+sub; hideAllViews(); document.getElementById('view-settings-'+sub).style.display='block'; document.getElementById('btn-back').style.display='inline-block'; if(isDesktopLayout()){document.body.classList.add('desktop-subview','desktop-settings-detail');document.getElementById('desktop-side-title').textContent=sub.toUpperCase();} if(sub==='periods')renderPeriods(); if(sub==='budgets')renderBudgetsSettings(); if(sub==='recurring')renderRecurringSettings(); if(sub==='rules')renderRulesSettings(); if(sub==='import')renderImportSettings(); if(sub==='categories')renderCategories(); if(sub==='accounts')renderManageAccounts(); if(sub==='groups')renderManageGroups(); pushNavTrap(); }
+    function openSettingsSub(sub) { currentView='settings-'+sub; hideAllViews(); document.getElementById('view-settings-'+sub).style.display='block'; document.getElementById('btn-back').style.display='inline-block'; if(isDesktopLayout()){document.body.classList.add('desktop-subview','desktop-settings-detail');document.getElementById('desktop-side-title').textContent=sub.toUpperCase();} if(sub==='periods')renderPeriods(); if(sub==='budgets')renderBudgetsSettings(); if(sub==='recurring')renderRecurringSettings(); if(sub==='rules')renderRulesSettings(); if(sub==='import')renderImportSettings(); if(sub==='categories')renderCategories(); if(sub==='accounts')renderManageAccounts(); if(sub==='groups')renderManageGroups(); pushNavTrap({ sub }); }
     function goBack() { if(currentView.startsWith('settings-'))openSettings(); else switchView('accounts'); }
 
     function populateSelects() { const p=getActivePeriod(), opts=p.accounts.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join(''); document.getElementById('tx-from').innerHTML=opts; document.getElementById('tx-to').innerHTML=opts; document.getElementById('tx-cat').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); }
-    function openTx(m, defFrom=null) { editingTxId=null; populateSelects(); setMode(m); splitDraftRows=[]; renderSplitRows(); document.getElementById('modal-title').textContent='Yeni İşlem'; document.getElementById('btn-modal-del').style.display='none'; document.getElementById('tx-date').value=todayISO(); document.getElementById('tx-amount').value=''; document.getElementById('tx-note').value=''; document.getElementById('tx-tags').value=''; if(defFrom)document.getElementById('tx-from').value=defFrom; document.getElementById('modal').classList.add('open'); }
-    function editTx(id) { const p=getActivePeriod(), t=p.txs.find(x=>x.id===id); if(!t)return; editingTxId=id; populateSelects(); setMode(t.type); document.getElementById('modal-title').textContent='İşlemi Düzenle'; document.getElementById('btn-modal-del').style.display='block'; document.getElementById('tx-date').value=normalizeISO(t.isoDate||t.date)||todayISO(); document.getElementById('tx-amount').value=t.amount; document.getElementById('tx-from').value=t.fromId; if(t.toId)document.getElementById('tx-to').value=t.toId; if(t.category&&t.type!=='TRF')document.getElementById('tx-cat').value=t.category; document.getElementById('tx-note').value=t.note||''; document.getElementById('tx-tags').value=(t.tags||[]).join(', '); splitDraftRows=Array.isArray(t.splits)?structuredClone(t.splits):[]; renderSplitRows(); document.getElementById('modal').classList.add('open'); }
-    function closeModal() { document.getElementById('modal').classList.remove('open'); editingTxId=null; }
+    function openTx(m, defFrom=null) {
+      editingTxId=null; populateSelects(); setMode(m); splitDraftRows=[]; renderSplitRows();
+      document.getElementById('modal-title').textContent='Yeni İşlem';
+      document.getElementById('btn-modal-del').style.display='none';
+      document.getElementById('tx-date').value=todayISO();
+      document.getElementById('tx-amount').value='';
+      document.getElementById('tx-note').value='';
+      document.getElementById('tx-tags').value='';
+      if(defFrom)document.getElementById('tx-from').value=defFrom;
+      document.getElementById('modal').classList.add('open');
+      modalNavTrapActive = true;
+      pushNavTrap({ modal: 'tx' });
+    }
+    function editTx(id) {
+      const p=getActivePeriod(), t=p.txs.find(x=>x.id===id); if(!t)return;
+      editingTxId=id; populateSelects(); setMode(t.type);
+      document.getElementById('modal-title').textContent='İşlemi Düzenle';
+      document.getElementById('btn-modal-del').style.display='block';
+      document.getElementById('tx-date').value=normalizeISO(t.isoDate||t.date)||todayISO();
+      document.getElementById('tx-amount').value=t.amount;
+      document.getElementById('tx-from').value=t.fromId;
+      if(t.toId)document.getElementById('tx-to').value=t.toId;
+      if(t.category&&t.type!=='TRF')document.getElementById('tx-cat').value=t.category;
+      document.getElementById('tx-note').value=t.note||'';
+      document.getElementById('tx-tags').value=(t.tags||[]).join(', ');
+      splitDraftRows=Array.isArray(t.splits)?structuredClone(t.splits):[]; renderSplitRows();
+      document.getElementById('modal').classList.add('open');
+      modalNavTrapActive = true;
+      pushNavTrap({ modal: 'tx-edit' });
+    }
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+      editingTxId=null;
+      if (modalNavTrapActive) {
+        modalNavTrapActive = false;
+        try { history.back(); } catch {}
+      }
+    }
     function setMode(m) { mode=m; ['EXP','INC','TRF'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===m)); document.getElementById('wrap-to').style.display=m==='TRF'?'block':'none'; document.getElementById('wrap-cat').style.display=m==='TRF'?'none':'block'; }
     function saveTx() {
       const p=getActivePeriod(), isoDate=normalizeISO(document.getElementById('tx-date').value);
@@ -1255,7 +1313,7 @@
     function deleteTx(id) { const p=getActivePeriod(); if(!confirm('Silinsin mi?'))return; p.txs=p.txs.filter(x=>x.id!==id); persist(); render(); }
     function deleteCurrentEditing() { const id=editingTxId; closeModal(); deleteTx(id); }
 
-    function openInitBalanceModal(id) { const p=getActivePeriod(), a=getAcc(p,id); editingInitAccId=id; document.getElementById('init-date-input').value=todayISO(); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-curr-input').value=a.currency||'TRY'; document.getElementById('init-fx-input').value=a.fxRate||1; document.getElementById('init-cat-input').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); document.getElementById('init-note-input').value='Başlangıç bakiyesi'; document.getElementById('init-modal').classList.add('open'); }
+    function openInitBalanceModal(id) { const p=getActivePeriod(), a=getAcc(p,id); editingInitAccId=id; document.getElementById('init-date-input').value=todayISO(); document.getElementById('init-balance-input').value=a.initialBalance; document.getElementById('init-curr-input').value=a.currency||'TRY'; document.getElementById('init-fx-input').value=a.fxRate||1; document.getElementById('init-cat-input').innerHTML=p.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); document.getElementById('init-note-input').value='Başlangıç bakiyesi'; document.getElementById('init-modal').classList.add('open'); pushNavTrap({ modal: 'init' }); }
     function closeInitModal() { document.getElementById('init-modal').classList.remove('open'); }
     function saveInitBalance() { const p=getActivePeriod(), a=getAcc(p,editingInitAccId), val=parseFloat(document.getElementById('init-balance-input').value)||0, isoDate=normalizeISO(document.getElementById('init-date-input').value)||todayISO(); a.initialBalance=val; a.currency=document.getElementById('init-curr-input').value||'TRY'; a.fxRate=parseFloat(document.getElementById('init-fx-input').value)||1; p.txs=p.txs.filter(t=>!(t.isOpeningBalance&&t.fromId===a.id)); if(val!==0)p.txs.push({id:'open_'+a.id+'_'+Date.now(),seq:0,type:val>=0?'INC':'EXP',amount:Math.abs(val),fromId:a.id,toId:a.id,category:document.getElementById('init-cat-input').value||'NAKİT',note:document.getElementById('init-note-input').value,isoDate,date:formatDateTR(isoDate),isOpeningBalance:true}); persist(); closeInitModal(); render(); }
 
@@ -1267,7 +1325,7 @@
     }
     function switchPeriod(id) { state.activePeriodId=id; state.periods.forEach(p=>p.closed=p.id!==id); persist(); render(); }
     function addPeriodSimple() { const ref=getActivePeriod(), name=(document.getElementById('new-period-name').value||'').trim()||`Dönem ${state.periods.length+1}`; const np={id:'p_'+Date.now(),name,closed:true,accountGroups:[...ref.accountGroups],accounts:ref.accounts.map(a=>({...a,initialBalance:0})),categories:[...ref.categories],budgets:{...ref.budgets},txs:[],accountOrders:{},txOrders:{}}; if(document.getElementById('new-period-pos').value==='start')state.periods.unshift(np); else state.periods.push(np); document.getElementById('new-period-name').value=''; persist(); renderPeriods(); render(); }
-    function openEditPeriodModal(id) { editingPeriodId=id; document.getElementById('edit-period-name-input').value=state.periods.find(p=>p.id===id)?.name||''; document.getElementById('edit-period-modal').classList.add('open'); }
+    function openEditPeriodModal(id) { editingPeriodId=id; document.getElementById('edit-period-name-input').value=state.periods.find(p=>p.id===id)?.name||''; document.getElementById('edit-period-modal').classList.add('open'); pushNavTrap({ modal: 'period' }); }
     function closeEditPeriodModal() { document.getElementById('edit-period-modal').classList.remove('open'); }
     function saveEditPeriod() { const per=state.periods.find(p=>p.id===editingPeriodId); if(per){per.name=document.getElementById('edit-period-name-input').value.trim()||per.name; persist();} closeEditPeriodModal(); renderPeriods(); render(); }
     function deletePeriod(id) { if(state.periods.length<=1)return; state.periods=state.periods.filter(p=>p.id!==id); if(state.activePeriodId===id)state.activePeriodId=state.periods[0].id; persist(); renderPeriods(); render(); }
@@ -1280,14 +1338,14 @@
 
     function renderManageAccounts() { const p=getActivePeriod(), gOpts=normalizeAccountGroups(p.accountGroups,p.accounts).map(g=>`<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join(''); document.getElementById('new-acc-group').innerHTML=gOpts; document.getElementById('acc-manage-count').textContent=`${p.accounts.length}`; document.getElementById('acc-manage-list').innerHTML=p.accounts.map(a=>`<div class="row"><div class="row-main"><div>${escapeHtml(a.name)}</div><div class="row-sub">${escapeHtml(a.group)} • ${a.currency||'TRY'}</div></div><div class="row-actions"><button class="mini-btn" onclick="openEditAccModal('${a.id}')">Düzenle</button><button class="mini-btn del" onclick="removeAccount('${a.id}')">Kaldır</button></div></div>`).join(''); }
     function addAccount() { const p=getActivePeriod(), n=document.getElementById('new-acc-name').value.trim(); if(!n)return; const initVal=parseFloat(document.getElementById('new-acc-init').value)||0; p.accounts.push({id:uid('acc'),group:document.getElementById('new-acc-group').value,name:n,initialBalance:initVal,currency:document.getElementById('new-acc-curr').value||'TRY',fxRate:parseFloat(document.getElementById('new-acc-fx').value)||1}); document.getElementById('new-acc-name').value=''; document.getElementById('new-acc-init').value=''; persist(); renderManageAccounts(); render(); }
-    function openEditAccModal(id) { const p=getActivePeriod(), a=getAcc(p,id); editingAccId=id; document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').innerHTML=normalizeAccountGroups(p.accountGroups,p.accounts).map(g=>`<option value="${escapeHtml(g)}" ${g===a.group?'selected':''}>${escapeHtml(g)}</option>`).join(''); document.getElementById('edit-acc-modal').classList.add('open'); }
+    function openEditAccModal(id) { const p=getActivePeriod(), a=getAcc(p,id); editingAccId=id; document.getElementById('edit-acc-name-input').value=a.name; document.getElementById('edit-acc-group-input').innerHTML=normalizeAccountGroups(p.accountGroups,p.accounts).map(g=>`<option value="${escapeHtml(g)}" ${g===a.group?'selected':''}>${escapeHtml(g)}</option>`).join(''); document.getElementById('edit-acc-modal').classList.add('open'); pushNavTrap({ modal: 'acc' }); }
     function closeEditAccModal() { document.getElementById('edit-acc-modal').classList.remove('open'); }
     function saveEditAccount() { const p=getActivePeriod(), a=getAcc(p,editingAccId); if(a){a.name=document.getElementById('edit-acc-name-input').value.trim()||a.name; a.group=document.getElementById('edit-acc-group-input').value; persist();} closeEditAccModal(); renderManageAccounts(); render(); }
     function removeAccount(id) { const p=getActivePeriod(); p.accounts=p.accounts.filter(a=>a.id!==id); persist(); renderManageAccounts(); render(); }
 
     function renderManageGroups() { const p=getActivePeriod(), groups=normalizeAccountGroups(p.accountGroups,p.accounts); p.accountGroups=groups; document.getElementById('grp-manage-count').textContent=`${groups.length}`; document.getElementById('grp-manage-list').innerHTML=groups.map(g=>`<div class="row"><span>${escapeHtml(g)}</span><div class="row-actions"><button class="mini-btn" onclick="openEditGroupModal('${encodeURIComponent(g)}')">Düzenle</button><button class="mini-btn del" onclick="removeAccountGroup('${encodeURIComponent(g)}')">Sil</button></div></div>`).join(''); document.getElementById('grp-move-count').textContent=`${p.accounts.length}`; document.getElementById('grp-accounts-move-list').innerHTML=p.accounts.map(a=>`<div class="row"><span>${escapeHtml(a.name)}</span><select class="inline-grp-select" onchange="getAcc(getActivePeriod(),'${a.id}').group=this.value;persist();render();">${groups.map(g=>`<option value="${escapeHtml(g)}" ${g===a.group?'selected':''}>${escapeHtml(g)}</option>`).join('')}</select></div>`).join(''); }
     function addAccountGroup() { const p=getActivePeriod(), n=document.getElementById('new-grp-name').value.trim().toLocaleUpperCase('tr-TR'); if(!n)return; if(!p.accountGroups.includes(n))p.accountGroups.push(n); document.getElementById('new-grp-name').value=''; persist(); renderManageGroups(); render(); }
-    function openEditGroupModal(enc) { editingGrpName=decodeURIComponent(enc); document.getElementById('edit-grp-name-input').value=editingGrpName; document.getElementById('edit-grp-modal').classList.add('open'); }
+    function openEditGroupModal(enc) { editingGrpName=decodeURIComponent(enc); document.getElementById('edit-grp-name-input').value=editingGrpName; document.getElementById('edit-grp-modal').classList.add('open'); pushNavTrap({ modal: 'grp' }); }
     function closeEditGrpModal() { document.getElementById('edit-grp-modal').classList.remove('open'); }
     function saveEditGroup() { const p=getActivePeriod(), nn=document.getElementById('edit-grp-name-input').value.trim().toLocaleUpperCase('tr-TR'); if(nn){p.accountGroups=p.accountGroups.map(g=>g===editingGrpName?nn:g); p.accounts.forEach(a=>{if(a.group===editingGrpName)a.group=nn;}); persist();} closeEditGrpModal(); renderManageGroups(); render(); }
     function removeAccountGroup(enc) { const p=getActivePeriod(), g=decodeURIComponent(enc); if(p.accountGroups.length<=1)return; const fb=p.accountGroups.find(x=>x!==g); p.accounts.forEach(a=>{if(a.group===g)a.group=fb;}); p.accountGroups=p.accountGroups.filter(x=>x!==g); persist(); renderManageGroups(); render(); }
@@ -1478,6 +1536,7 @@
     window.addEventListener('resize', syncDesktopLayoutClass);
 
     syncDesktopLayoutClass();
+    pushNavTrap();
     render();
     if (cloudSession?.access_token) { startCloudRealtime(); pullFromCloud(false); }
     else { setSyncUI('offline','Oturum bekleniyor'); if (localStorage.getItem(OFFLINE_OPT_KEY) !== '1') openAuthModal(); }
