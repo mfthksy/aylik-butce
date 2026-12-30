@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Aylık Bütçemiz" />
   <link id="pwa-icon-link" rel="icon" type="image/svg+xml" href="" />
   <link id="pwa-apple-icon-link" rel="apple-touch-icon" href="" />
-  <link id="pwa-manifest-link" href="" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
   <title>AYLIK BÜTÇEMİZ</title>
   <style>
     :root {
@@ -960,7 +960,93 @@
 
       if (currentView === 'report') renderReport();
       if (currentView === 'account-detail' && activeAccountId) renderAccountDetail(activeAccountId);
-      syncDesktopLayoutClass();
+  
+    // PWA & Masaüstü/Mobil uygulama simgesi kurulumu (SVG ikon + Blob manifest)
+    (function setupPwaAssets() {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0d3b4b"/><stop offset="100%" stop-color="#08232d"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><rect x="86" y="124" width="340" height="264" rx="36" fill="#111618" stroke="#25a18e" stroke-width="14"/><circle cx="352" cy="256" r="28" fill="#25a18e"/><path d="M138 192h236" stroke="#38b778" stroke-width="14" stroke-linecap="round"/><path d="M138 318h140" stroke="#e6ecee" stroke-width="14" stroke-linecap="round"/></svg>';
+      const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+
+      const iconLink = document.getElementById('pwa-icon-link');
+      if (iconLink) iconLink.href = svgDataUrl;
+
+      const appleLink = document.getElementById('pwa-apple-icon-link');
+      if (appleLink) appleLink.href = svgDataUrl;
+
+      function makePngIconDataUrl(size) {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return svgDataUrl;
+          const grad = ctx.createLinearGradient(0, 0, size, size);
+          grad.addColorStop(0, '#0d3b4b');
+          grad.addColorStop(1, '#08232d');
+          ctx.fillStyle = grad;
+          const r = size * 0.22;
+          ctx.beginPath();
+          ctx.roundRect(0, 0, size, size, r);
+          ctx.fill();
+
+          ctx.fillStyle = '#111618';
+          ctx.strokeStyle = '#25a18e';
+          ctx.lineWidth = Math.max(4, size * 0.028);
+          ctx.beginPath();
+          ctx.roundRect(size * 0.16, size * 0.24, size * 0.68, size * 0.52, size * 0.07);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#25a18e';
+          ctx.beginPath();
+          ctx.arc(size * 0.69, size * 0.50, size * 0.055, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#38b778';
+          ctx.lineWidth = Math.max(4, size * 0.028);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(size * 0.27, size * 0.38);
+          ctx.lineTo(size * 0.73, size * 0.38);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#e6ecee';
+          ctx.beginPath();
+          ctx.moveTo(size * 0.27, size * 0.62);
+          ctx.lineTo(size * 0.54, size * 0.62);
+          ctx.stroke();
+
+          return canvas.toDataURL('image/png');
+        } catch {
+          return svgDataUrl;
+        }
+      }
+
+      const icon192 = makePngIconDataUrl(192);
+      const icon512 = makePngIconDataUrl(512);
+      if (appleLink && icon192.startsWith('data:image/png')) appleLink.href = icon192;
+
+      const manifestLink = document.getElementById('pwa-manifest-link');
+      if (manifestLink && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+        const manifest = {
+          name: 'AYLIK BÜTÇEMİZ',
+          short_name: 'Aylık Bütçemiz',
+          start_url: './',
+          scope: './',
+          display: 'standalone',
+          background_color: '#08232d',
+          theme_color: '#08232d',
+          icons: [
+            { src: svgDataUrl, sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        manifestLink.href = URL.createObjectURL(blob);
+      }
+    })();
+
+    syncDesktopLayoutClass();
       desktopSyncForm();
     }
 
